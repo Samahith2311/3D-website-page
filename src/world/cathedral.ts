@@ -402,8 +402,11 @@ function assemble(): Chapter {
   fit(mirror, parts.dish, shine, quiet)
   fit(mirror, parts.dishBack, stock.lathe(), { cast: false })
   const yoke = fit(root, parts.yoke, stock.bar(), { p: [MIRROR.x, MIRROR.y, 0], r: [0, Math.PI / 2, 0], cast: false })
+  let turnOf = 0
   mirrors.push((gl, scene, camera) => {
-    if (root.parent && root.visible && shine.uniforms.uFlat.value > 0) seen.draw(gl, scene, camera, mirror, [mirror, yoke])
+    if (!root.parent || !root.visible || shine.uniforms.uFlat.value === 0) return
+    // On the slowest machines the picture is renewed every other frame. It stays fixed to the silver in between.
+    if (get().tier > 0 || turnOf++ % 2 === 0) seen.draw(gl, scene, camera, mirror, [mirror, yoke])
   })
   fit(root, parts.arm, stock.bar(), { cast: false })
 
@@ -434,7 +437,7 @@ function assemble(): Chapter {
       const light = director.ignite * mood.lamp
       for (const p of panes) (p.material as ShaderMaterial).uniforms.uLight.value = light * (0.3 + 0.5 * near)
       shine.uniforms.uLight.value = light
-      shine.uniforms.uFlat.value = get().tier < 2 ? 0 : smooth(5.72, 6.02, director.s) * (1 - smooth(7.2, 7.35, director.s))
+      shine.uniforms.uFlat.value = smooth(5.72, 6.02, director.s) * (1 - smooth(7.2, 7.35, director.s))
     },
   }
 }

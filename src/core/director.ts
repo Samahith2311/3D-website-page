@@ -42,6 +42,8 @@ class Director {
   fov = 42
   /** Drawing pixels per page pixel. Changes with the quality tier. */
   ratio = 1
+  /** The camera as it stands this frame. Parts that hang in front of the lens follow it. */
+  camera = new PerspectiveCamera()
   /** 0 is closed, 1 is fully open. */
   readonly open = { t: 0, id: null as PlanetId | null }
   readonly pose: number[] = new Array(POSE.size).fill(0)
@@ -237,6 +239,11 @@ class Director {
     })
   }
 
+  /** Brings the last view into the picture, for a visitor who reaches its buttons by keyboard. */
+  toEnd() {
+    if (get().running && this.s < END_S - 0.5) this.carryTo(END_S, 3)
+  }
+
   /** Scrolls the page over time. Any input from the visitor takes over at once. */
   carryTo(s: number, seconds: number) {
     this.drop()
@@ -281,6 +288,7 @@ class Director {
     const { reduced, open, running, phase, stop: current } = get()
     this.aspect = width / height
     this.height = height
+    this.camera = camera
 
     const before = this.s
     if (phase === 'loading') this.s = damp(this.s, mix(LOAD_START, LOAD_END, get().progress), 1.6, dt)

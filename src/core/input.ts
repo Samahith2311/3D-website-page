@@ -22,7 +22,12 @@ export function listen(): () => void {
     const pointing = e.pointerType === 'touch' ? 'touch' : 'mouse'
     if (pointing !== get().pointing) set({ pointing })
   })
-  on(window, 'pointerdown', () => (director.pointer.down = true))
+  on<PointerEvent>(window, 'pointerdown', (e) => {
+    director.pointer.down = true
+    if (get().atlas && !(e.target as Element | null)?.closest?.('[data-control]')) set({ atlas: false })
+  })
+  // Scrolling is travelling, so the astrolabe folds away.
+  for (const e of ['wheel', 'touchmove']) on(window, e, () => get().atlas && set({ atlas: false }))
   on(window, 'pointerup', () => (director.pointer.down = false))
   on(window, 'pointercancel', () => (director.pointer.down = false))
   on(document.documentElement, 'pointerleave', () => (director.pointer.seen = false))

@@ -12,11 +12,11 @@ export type Finder = (centre: Vector3) => number
 
 interface Part {
   find: Finder
-  /** Width divided by height. */
-  wide: number
+  /** Width divided by height. Written by the part when it changes shape. */
+  wide: number | (() => number)
 }
 
-const parts = new Map<string, Part>()
+const parts = new Map<string, Part[]>()
 const buttons = new Map<string, HTMLElement>()
 const shown = new Map<string, boolean>()
 
@@ -26,9 +26,10 @@ const edge = new Vector3()
 const right = new Vector3()
 
 export const controls = {
-  part(id: string, find: Finder, wide = 1) {
-    parts.set(id, { find, wide })
-    return () => void parts.delete(id)
+  part(id: string, find: Finder, wide: Part['wide'] = 1) {
+    // A control may have several bodies. The first one in play gets the button.
+    const list = parts.get(id) ?? []
+    parts.set(id, [...list, { find, wide }])
   },
 
   button(id: string, el: HTMLElement | null) {
@@ -39,7 +40,10 @@ export const controls = {
     }
   },
 
-  /** Screen position of a part in pixels, for tests. */
+  /** Whether a control is on screen and in play. */
+  shown: (id: string) => shown.get(id) === true,
+
+  /** Page position of a control in pixels. */
   where(id: string): DOMRect | null {
     return buttons.get(id)?.getBoundingClientRect() ?? null
   },
@@ -47,8 +51,13 @@ export const controls = {
   update(camera: PerspectiveCamera, width: number, height: number) {
     right.setFromMatrixColumn(camera.matrixWorld, 0)
     for (const [id, el] of buttons) {
-      const part = parts.get(id)
-      let r = part ? part.find(centre) : 0
+      let part: Part | null = null
+      let r = 0
+      for (const p of parts.get(id) ?? []) {
+        r = p.find(centre)
+        part = p
+        if (r > 0) break
+      }
       let x = 0
       let y = 0
       if (r > 0) {
@@ -69,7 +78,8 @@ export const controls = {
       }
       if (!visible) continue
       const w = Math.max(MIN, r * 2)
-      const h = Math.max(MIN, (r * 2) / part!.wide)
+      const { wide } = part!
+      const h = Math.max(MIN, (r * 2) / (typeof wide === 'number' ? wide : wide()))
       el.style.width = `${w.toFixed(1)}px`
       el.style.height = `${h.toFixed(1)}px`
       el.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - h / 2).toFixed(1)}px)`

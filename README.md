@@ -32,6 +32,9 @@ Then open http://localhost:4173. The build is the `dist` folder. It holds only s
 | Astrolabe, lower right | Shows all eight chapters and jumps to any of them |
 | Horn, lower left | Turns the sound on and off. It is off at first |
 | A planet, or its Open button | Takes the planet apart and names its parts. Escape closes it |
+| Tour, or the T key | Carries you from chapter to chapter. Scrolling takes back control |
+| Help, or the H key | Shows the controls |
+| Left and right arrows, or 1 to 8 | Goes to a chapter |
 | Drag across a planet | Turns it |
 | Drag empty space | Looks round the machine, and a sideways sweep spins its wheels |
 | Click or tap empty space | Knocks the machine, so the wheels jump and a note sounds if sound is on |

@@ -335,11 +335,13 @@ const specs = () => {
     },
     {
       at: 1.35,
-      from: 1.1,
-      to: 1.86,
-      wide: [0.06, 0.4],
+      from: 0.86,
+      to: 1.52,
+      // Low on the left, where nothing passes behind it.
+      wide: [0.06, 0.62],
       tall: [0.06, 0.72],
       far: 60,
+      follow: 0.75,
       shade: [0.3, 0.3],
       build: (root) => [text(root, lettering({ text: COPY.stopped, ...BODY, wrap: STOPPED }), 'body', 0)],
     },

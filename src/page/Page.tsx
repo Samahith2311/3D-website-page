@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
+import { controls } from '../core/controls'
+import { director } from '../core/director'
+import { listen } from '../core/input'
+import { stop } from '../core/stations'
+import { get, set, useOrrery, type PlanetId, type StopId } from '../core/store'
+import { sound } from '../sound/engine'
+import { COPY, NAMES, PLANETS } from './copy'
+
+/**
+ * The readable page behind the scene: every word in reading order, and a real button for every 3D control.
+ * Each section sits at the scroll position of its chapter, so moving through the text moves the camera.
+ */
+
+interface PartProps {
+  id: string
+  children: ReactNode
+  press: () => void
+  /** Chapter to visit when this control takes keyboard focus. */
+  home?: StopId
+  round?: boolean
+  pressed?: boolean
+  expanded?: boolean
+  current?: boolean
+  drag?: (e: PointerEvent<HTMLButtonElement>) => void
+}
+
+function Part({ id, children, press, home, round, pressed, expanded, current, drag }: PartProps) {
+  const ref = useCallback((el: HTMLButtonElement | null) => controls.button(id, el), [id])
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`part${round ? ' round' : ''}${drag ? ' drag' : ''}`}
+      data-control={id}
+      data-live="false"
+      aria-pressed={pressed}
+      aria-expanded={expanded}
+      aria-current={current ? 'step' : undefined}
+      onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hot: id })}
+      onPointerLeave={() => get().hot === id && set({ hot: null })}
+      onPointerDown={drag}
+      onPointerMove={drag}
+      onPointerUp={drag}
+      onPointerCancel={drag}
+      onFocus={(e) => {
+        if (!e.currentTarget.matches(':focus-visible')) return
+        set({ focus: id })
+        if (home && get().stop !== home) director.travel(home)
+      }}
+      onBlur={() => get().focus === id && set({ focus: null })}
+      onClick={press}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Section({ id, children }: { id: StopId; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-name`} style={{ top: `calc(var(--unit, 100vh) * ${stop(id).s})` }}>
+      {children}
+    </section>
+  )
+}
+
+function Planet({ id }: { id: PlanetId }) {
+  const open = useOrrery((s) => s.open === id)
+  const c = PLANETS[id]
+  return (
+    <Section id={id}>
+      <h2 className="said" id={`${id}-name`}>
+        {c.name}
+      </h2>
+      <p className="said">{c.line}</p>
+      <Part id={`open:${id}`} home={id} expanded={open} press={() => (sound.press(), director.toggle(id))}>
+        {open ? `Close ${c.name}` : `Open ${c.name}`}
+      </Part>
+      <dl className="said" hidden={!open}>
+        {c.parts.map((p) => (
+          <div key={p.name}>
+            <dt>{p.name}</dt>
+            <dd>{p.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
+  )
+}
+
+/** The lever answers to a drag, a click and the keyboard. A click that ends a drag is ignored. */
+function useLever() {
+  const drag = useRef({ on: false, y: 0, from: 0, moved: false })
+  const move = useCallback((e: PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current
+    if (get().running) return
+    if (e.type === 'pointerdown') {
+      Object.assign(d, { on: true, y: e.clientY, from: director.lever, moved: false })
+      e.currentTarget.setPointerCapture(e.pointerId)
+      return
+    }
+    if (!d.on) return
+    if (e.type === 'pointermove') {
+      const travel = Math.max(90, window.innerHeight * 0.2)
+      const pull = d.from + (e.clientY - d.y) / travel
+      if (Math.abs(e.clientY - d.y) > 5) d.moved = true
+      director.lever = Math.max(0, Math.min(1, pull))
+      if (director.lever >= 1) {
+        d.on = false
+        director.start()
+      }
+      return
+    }
+    d.on = false
+    if (director.lever > 0.55) director.start()
+    else director.release()
+  }, [])
+  const press = useCallback(() => {
+    if (drag.current.moved) drag.current.moved = false
+    else director.start()
+  }, [])
+  return { move, press }
+}
+
+export function Page() {
+  const track = useRef<HTMLElement>(null)
+  const { phase, progress, stop: now, running, atlas, sound: on } = useOrrery()
+  const lever = useLever()
+
+  useEffect(() => {
+    const quiet = listen()
+    const detach = director.attach(track.current!)
+    return () => {
+      detach()
+      quiet()
+    }
+  }, [])
+
+  const live = phase === 'live'
+  return (
+    <main ref={track} className="track" aria-busy={!live}>
+      {!live && (
+        <progress className="said" max={100} value={Math.floor(progress * 100)} aria-label="Loading the machine">
+          {Math.floor(progress * 100)}%
+        </progress>
+      )}
+
+      <Section id="arrival">
+        <h1 className="said" id="arrival-name">
+          {COPY.title}
+        </h1>
+        <p className="said">{COPY.arrival}</p>
+        <p className="said">{COPY.stopped}</p>
+      </Section>
+
+      <nav aria-label="Chapters">
+        <Part id="atlas" round expanded={atlas} press={() => (sound.press(), set({ atlas: !atlas }))}>
+          {atlas ? COPY.atlas.close : COPY.atlas.open}
+        </Part>
+        {(Object.keys(NAMES) as StopId[]).map((id) => (
+          <Part key={id} id={`go:${id}`} current={now === id} press={() => (sound.press(), set({ atlas: false }), director.travel(id))}>
+            {NAMES[id]}
+          </Part>
+        ))}
+      </nav>
+      <Part id="sound" round pressed={on} press={() => (sound.toggle(!on), set({ sound: !on }))}>
+        {on ? COPY.sound.on : COPY.sound.off}
+      </Part>
+
+      <Section id="cathedral">
+        <h2 className="said" id="cathedral-name">
+          {COPY.cathedral.name}
+        </h2>
+        <p className="said">{COPY.cathedral.line}</p>
+        <p className="said">{COPY.cathedral.mirror}</p>
+      </Section>
+
+      <Planet id="cinder" />
+      <Planet id="rime" />
+      <Planet id="fathom" />
+      <Planet id="carillon" />
+      <Planet id="remnant" />
+
+      <Section id="heart">
+        <h2 className="said" id="heart-name">
+          {COPY.heart.name}
+        </h2>
+        <p className="said">{COPY.heart.line}</p>
+        <Part id="lever" home="heart" pressed={running} press={lever.press} drag={lever.move}>
+          Pull the lever
+        </Part>
+        <div hidden={!running}>
+          <p className="said" role="status">
+            {running ? `${COPY.finale.name}. ${COPY.finale.line}` : ''}
+          </p>
+          <Part id="halt" press={() => (sound.press(), director.halt())}>
+            {COPY.finale.stop}
+          </Part>
+          <Part id="again" press={() => (sound.press(), director.travel('arrival'))}>
+            {COPY.finale.back}
+          </Part>
+        </div>
+      </Section>
+    </main>
+  )
+}

@@ -80,16 +80,23 @@ function text(root: Group, l: Lettering, size: keyof Sizes, gap: number, delay =
   }
 }
 
-function button(root: Group, p: Plaque, gap: number, delay = 0.35): Piece {
-  root.add(p.root)
+/** One plaque, or several side by side. On a tall page they stand under each other. */
+function buttons(root: Group, row: readonly Plaque[], gap: number, delay = 0.35): Piece {
+  for (const p of row) root.add(p.root)
+  const stacked = () => row.length > 1 && page.width < page.visible
+  const step = PLAQUE.tall + 0.8
   return {
     gap,
-    height: (z) => PLAQUE.tall * z.small,
+    height: (z) => (stacked() ? step * (row.length - 1) + PLAQUE.tall : PLAQUE.tall) * z.small,
     place(y, z) {
-      p.root.position.set(0, y - (PLAQUE.tall / 2) * z.small, 0)
-      p.root.scale.setScalar(z.small)
+      let x = 0
+      row.forEach((p, i) => {
+        p.root.position.set(stacked() ? 0 : x, y - (PLAQUE.tall / 2 + (stacked() ? step * i : 0)) * z.small, 0)
+        p.root.scale.setScalar(z.small)
+        x += (p.width + 0.9) * z.small
+      })
     },
-    update: (dt, t) => p.update(dt, clamp((t - delay) / (1 - delay))),
+    update: (dt, t) => row.forEach((p, i) => p.update(dt, clamp((t - delay - i * 0.1) / (1 - delay - i * 0.1)))),
   }
 }
 
@@ -147,8 +154,8 @@ class Caption {
     }
     const tallness = -y
     let top = page.visible * mix(wide[1], tall[1], t)
-    // Instruments keep the bottom of a tall page to themselves.
-    if (t > 0.5) top = Math.min(top, page.visible - page.bottom - 96 - tallness)
+    // Instruments keep the bottom of the page to themselves.
+    top = Math.min(top, page.visible - page.bottom - mix(clamp(page.visible * 0.15, 100, 170), 96, t) - tallness)
 
     const u = (2 * d * still.half) / h
     this.scale = u
@@ -209,7 +216,7 @@ const planetSpec = (id: PlanetId): CaptionSpec => {
       return [
         text(root, lettering({ text: PLANETS[id].name, ...NAME }), 'name', 0),
         text(root, lettering({ text: PLANETS[id].line, ...BODY }), 'body', 1.35, 0.12),
-        button(root, p, 1.5),
+        buttons(root, [p], 1.5),
       ]
     },
   }
@@ -368,8 +375,7 @@ const specs = () => {
           text(root, lettering({ text: COPY.finale.name, ...NAME }), 'name', 0),
           text(root, lettering({ text: COPY.finale.line, ...BODY }), 'body', 1.3, 0.12),
           since,
-          button(root, back, 1.5, 0.3),
-          button(root, start, 0.7, 0.4),
+          buttons(root, [back, start], 1.5, 0.3),
         ]
       },
     },

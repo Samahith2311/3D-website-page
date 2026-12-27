@@ -240,8 +240,8 @@ function assemble(): Chapter {
       const { half, tall } = director.still(END_S, aspect)
       const wide = half * aspect * (186 - AT.z)
       u.uFit.value = Math.min(1, (wide * 0.86) / LONG)
-      // On a tall page the picture is shifted up to make room for text, so the key hangs a little lower.
-      ;(u.uHome.value as Vector3).set(0, AT.y * (half / 0.466) * 0.82 + 19 - 0.156 * tall * half * (186 - AT.z), AT.z)
+      // On a wide page the key keeps clear of the words. On a tall page the picture is shifted up, so it hangs a little lower.
+      ;(u.uHome.value as Vector3).set(26 * (1 - tall), AT.y * (half / 0.466) * 0.82 + 19 - 0.156 * tall * half * (186 - AT.z), AT.z)
       points.geometry.setDrawRange(0, Math.round(COUNT * DENSITY[get().tier]))
     },
   }

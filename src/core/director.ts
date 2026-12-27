@@ -1,0 +1,346 @@
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { beside, centre, HEART_TURN, place } from '../world/layout'
+import { scoreMoods } from './moods'
+import { clamp, damp, mix, smooth, Spring } from './path'
+import { END_S, HEART_S, LOAD_END, LOAD_START, path, POSE, RESTS, stay, stop, stopAt } from './stations'
+import { get, set, useOrrery, type PlanetId, type StopId } from './store'
+
+gsap.registerPlugin(ScrollTrigger)
+ScrollTrigger.config({ ignoreMobileResize: true })
+
+/**
+ * Turns scroll into one number, `s`, and plays everything from it.
+ *
+ * ScrollTrigger reads the scrollbar. A critically damped spring gives the camera mass.
+ * One paused GSAP timeline holds lights, haze and captions, and is moved to `s` every frame.
+ */
+class Director {
+  /** Where the camera is, in screens of scroll, and how fast it moves. */
+  s = LOAD_START
+  speed = 0
+  /** Turn of the main drive in radians. Follows scroll, then coasts. */
+  crank = 0
+  /** Extra turn from the running machine. */
+  run = 0
+  runSpeed = 0
+  /** 0 is lit, 1 is dark. Used to change view without motion. */
+  dip = 0
+  /** Lamp ignition. */
+  ignite = 0
+  /** 0 is closed, 1 is fully open. */
+  readonly open = { t: 0, id: null as PlanetId | null }
+  readonly pose: number[] = new Array(POSE.size).fill(0)
+  readonly pointer = { x: 0, y: 0, down: false, seen: false }
+  readonly shift = { x: 0, y: 0 }
+  aspect = 16 / 9
+  height = 900
+  unit = 900
+
+  readonly master = gsap.timeline({ paused: true, defaults: { ease: 'none' } })
+  private target = 0
+  private flying = true
+  private readonly spring = new Spring(LOAD_START, 5.4)
+  private track: HTMLElement | null = null
+  private trigger: ScrollTrigger | null = null
+  private carry: gsap.core.Tween | null = null
+  private coast = 0
+  private readonly lean = { x: 0, y: 0 }
+  private rest = 0
+  private readonly eye = new Vector3()
+  private readonly look = new Vector3()
+  private readonly q = new Quaternion()
+  private readonly up = new Vector3(0, 1, 0)
+
+  constructor() {
+    scoreMoods(this.master, this.time)
+    // Keeps the timeline long enough to be sought anywhere on the path.
+    this.master.set({}, {}, this.time(END_S) + 0.5)
+  }
+
+  readonly time = (s: number) => s - LOAD_START
+
+  /** Registers a value that rises to 1 between two scroll positions and falls after them. */
+  reveal(from: number, to: number, rise = 0.32, fall = 0.26): { v: number } {
+    const r = { v: 0 }
+    this.master.fromTo(r, { v: 0 }, { v: 1, duration: rise, ease: 'sine.out', immediateRender: false }, this.time(from))
+    this.master.to(r, { v: 0, duration: fall, ease: 'sine.in' }, this.time(to))
+    return r
+  }
+
+  get maxS() {
+    return get().running ? END_S : HEART_S
+  }
+
+  attach(track: HTMLElement) {
+    this.track = track
+    history.scrollRestoration = 'manual'
+    this.measure()
+    this.trigger = ScrollTrigger.create({
+      trigger: track,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: (self) => {
+        this.target = self.scroll() / this.unit
+      },
+    })
+    let width = window.innerWidth
+    const resize = () => {
+      // Phone browsers change height when their toolbar hides. Only a real resize may rescale the path.
+      if (window.innerWidth === width && matchMedia('(pointer: coarse)').matches) return
+      width = window.innerWidth
+      const s = this.target
+      this.measure()
+      this.place(s)
+    }
+    window.addEventListener('resize', resize)
+    const interrupt = () => this.drop()
+    for (const e of ['wheel', 'touchstart', 'keydown'] as const) window.addEventListener(e, interrupt, { passive: true })
+    return () => {
+      window.removeEventListener('resize', resize)
+      for (const e of ['wheel', 'touchstart', 'keydown'] as const) window.removeEventListener(e, interrupt)
+      this.trigger?.kill()
+      this.trigger = null
+      this.track = null
+    }
+  }
+
+  /** Sets the page height for the path that is currently unlocked. */
+  measure() {
+    if (!this.track) return
+    this.unit = Math.max(520, window.innerHeight) * 0.92
+    const live = get().phase === 'live'
+    this.track.style.height = live ? `${Math.ceil(this.maxS * this.unit + window.innerHeight)}px` : '100%'
+    ScrollTrigger.refresh()
+  }
+
+  private place(s: number) {
+    window.scrollTo(0, s * this.unit)
+    this.target = s
+    ScrollTrigger.update()
+  }
+
+  /** Flight out of the loading core. Resolves when the visitor has control. */
+  launch(): Promise<void> {
+    const begin = get().stop
+    const reduced = get().reduced
+    return new Promise((done) => {
+      const land = () => {
+        this.flying = false
+        set({ phase: 'live' })
+        this.measure()
+        this.place(stop(begin).s)
+        if (begin !== 'arrival' || reduced) this.spring.snap(this.target)
+        done()
+      }
+      if (reduced || begin !== 'arrival') {
+        gsap
+          .timeline({ onComplete: land })
+          .to(this, { ignite: 1, duration: 0.9, ease: 'power1.inOut' })
+          .to(this, { dip: 1, duration: 0.45, ease: 'power1.in' }, '-=0.1')
+          .add(() => {
+            this.s = stop(begin).s
+            this.rest = this.s
+            this.spring.snap(this.s)
+          })
+          .to(this, { dip: 0, duration: 0.7, ease: 'power1.out' })
+        return
+      }
+      gsap
+        .timeline({ onComplete: land })
+        .to(this, { ignite: 1, duration: 2.6, ease: 'power2.inOut' }, 0)
+        .fromTo(this, { s: LOAD_END }, { s: 0, duration: 6.4, ease: 'power2.inOut', immediateRender: false }, 0.5)
+    })
+  }
+
+  /** Moves to a chapter without travelling through the machine. The caller hides the change. */
+  cut(id: StopId) {
+    this.drop()
+    set({ open: null })
+    this.place(stop(id).s)
+    this.spring.snap(this.target)
+    this.rest = this.target
+  }
+
+  /** Scrolls the page over time. Any input from the visitor takes over at once. */
+  carryTo(s: number, seconds: number) {
+    this.drop()
+    if (get().reduced) {
+      this.place(s)
+      return
+    }
+    const y = { v: window.scrollY }
+    this.carry = gsap.to(y, {
+      v: s * this.unit,
+      duration: seconds,
+      ease: 'power1.inOut',
+      onUpdate: () => window.scrollTo(0, y.v),
+      onComplete: () => {
+        this.carry = null
+      },
+    })
+  }
+
+  private drop() {
+    this.carry?.kill()
+    this.carry = null
+  }
+
+  toggle(id: PlanetId) {
+    if (get().open === id) this.close()
+    else {
+      this.open.id = id
+      set({ open: id })
+      const [a, b] = stay(id)
+      const s = clamp(this.target, a + 0.35, b - 0.35)
+      if (Math.abs(s - this.target) > 0.01) this.carryTo(s, 0.6)
+    }
+  }
+
+  close() {
+    if (get().open) set({ open: null })
+  }
+
+  update(dt: number, camera: PerspectiveCamera, width: number, height: number) {
+    dt = Math.min(dt, 0.05)
+    const { reduced, open, running, phase, stop: current } = get()
+    this.aspect = width / height
+    this.height = height
+
+    const before = this.s
+    if (phase === 'loading') this.s = damp(this.s, mix(LOAD_START, LOAD_END, get().progress), 1.6, dt)
+    else if (!this.flying) {
+      if (reduced) this.settle()
+      else this.s = this.spring.step(this.target, dt)
+    }
+    this.speed = dt > 0 ? (this.s - before) / dt : 0
+    this.master.time(this.time(clamp(this.s, LOAD_START, END_S)), false)
+
+    // The wheelwork is heavy: scrolling pushes it, friction stops it.
+    const push = clamp(this.speed, -4, 4)
+    this.coast = reduced ? 0 : damp(this.coast, push * 0.55, Math.abs(push) > Math.abs(this.coast) ? 5 : 0.9, dt)
+    this.runSpeed = damp(this.runSpeed, running ? (reduced ? 0.12 : 1) : 0, running ? 0.45 : 0.9, dt)
+    this.run += this.runSpeed * dt
+    this.crank += (reduced ? this.speed * 0.35 : this.coast) * dt * 1.6 + this.runSpeed * dt * 1.15
+
+    if (phase === 'live') {
+      const now = stopAt(this.s)
+      if (now !== current) set({ stop: now })
+      if (open) {
+        const [a, b] = stay(open)
+        if (this.s < a || this.s > b) this.close()
+      }
+    }
+
+    path.at(this.s, this.pose)
+    this.aim(dt, camera)
+  }
+
+  /** Reduced motion: hold the nearest station, and change station under a short dip of the light. */
+  private settle() {
+    let best = RESTS[0]
+    for (const r of RESTS) if (Math.abs(r - this.target) < Math.abs(best - this.target)) best = r
+    if (best === this.rest) return
+    this.rest = best
+    gsap
+      .timeline()
+      .to(this, { dip: 1, duration: 0.16, ease: 'none', overwrite: 'auto' })
+      .add(() => {
+        this.s = this.rest
+        this.spring.snap(this.rest)
+      })
+      .to(this, { dip: 0, duration: 0.26, ease: 'none' })
+  }
+
+  private aim(dt: number, camera: PerspectiveCamera) {
+    const v = this.pose
+    const { open, reduced, pointing } = get()
+    const tall = 1 - smooth(0.78, 1.3, this.aspect)
+
+    this.eye.set(v[0], v[1], v[2])
+    this.look.set(v[3], v[4], v[5])
+    let fov = v[POSE.fov]
+    let sx = mix(v[POSE.wide], v[POSE.tall], tall)
+    let sy = mix(v[POSE.wide + 1], v[POSE.tall + 1], tall)
+
+    // An open planet pulls the camera back and to the middle, so labels fit on both sides.
+    const o = this.open
+    o.t = reduced ? (open ? 1 : 0) : damp(o.t, open ? 1 : 0, open ? 2.6 : 4, dt)
+    if (o.t < 0.001 && !open) o.id = null
+    if (o.id) {
+      const k = o.t * o.t * (3 - 2 * o.t)
+      const pl = place(o.id)
+      const c = centre(pl)
+      const d = this.eye.distanceTo(c)
+      this.eye.sub(c).multiplyScalar(mix(1, this.spread(o.id, d, tall), k)).add(c)
+      sx = mix(sx, 0, k)
+      sy = mix(sy, mix(0.02, 0.2, tall), k)
+      v[POSE.focus] = this.eye.distanceTo(c)
+      v[POSE.sharp] = mix(v[POSE.sharp], pl.radius * 5, k)
+    }
+
+    // Narrow screens need a wider lens to hold the same width.
+    const narrow = Math.max(1, 1.6 / this.aspect)
+    fov = MathUtils.RAD2DEG * 2 * Math.atan(Math.tan((fov * MathUtils.DEG2RAD) / 2) * Math.pow(narrow, 0.55))
+    fov = Math.min(fov, 84)
+
+    // The visitor leans slightly with the pointer.
+    const lean = reduced || pointing === 'touch' || get().phase !== 'live' ? 0 : 1
+    this.lean.x = damp(this.lean.x, this.pointer.x * lean, 1.9, dt)
+    this.lean.y = damp(this.lean.y, this.pointer.y * lean, 1.9, dt)
+    const reach = Math.min(12, this.eye.distanceTo(this.look)) * 0.036
+    camera.position.copy(this.eye)
+    camera.up.copy(this.up)
+    camera.lookAt(this.look)
+    this.q.copy(camera.quaternion)
+    camera.position.add(this.eye.set(this.lean.x * reach, this.lean.y * reach * 0.6, 0).applyQuaternion(this.q))
+    camera.lookAt(this.look)
+    if (v[POSE.roll]) camera.rotateZ(v[POSE.roll])
+
+    camera.fov = fov
+    camera.aspect = this.aspect
+    this.shift.x = sx
+    this.shift.y = sy
+    camera.updateProjectionMatrix()
+    camera.projectionMatrix.elements[8] = -sx
+    camera.projectionMatrix.elements[9] = -sy
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    camera.updateMatrixWorld()
+  }
+
+  private spread(id: PlanetId, distance: number, tall: number) {
+    const want = { cinder: 15.5, rime: 16.5, fathom: 21, carillon: 23.5, remnant: 21.5 }[id]
+    return (want / distance) * mix(1, 1.12, tall)
+  }
+
+  /** The camera a caption is laid out for: its own station, ignoring lean and open planets. */
+  still(s: number, aspect: number) {
+    const v = path.at(s, [])
+    const tall = 1 - smooth(0.78, 1.3, aspect)
+    const narrow = Math.max(1, 1.6 / aspect)
+    const half = Math.min(Math.tan(MathUtils.DEG2RAD * 42), Math.tan((v[POSE.fov] * MathUtils.DEG2RAD) / 2) * Math.pow(narrow, 0.55))
+    const eye = new Vector3(v[0], v[1], v[2])
+    const cam = new PerspectiveCamera()
+    cam.position.copy(eye)
+    cam.lookAt(v[3], v[4], v[5])
+    return {
+      eye,
+      quaternion: cam.quaternion.clone(),
+      half,
+      shift: [mix(v[POSE.wide], v[POSE.tall], tall), mix(v[POSE.wide + 1], v[POSE.tall + 1], tall)] as const,
+      focus: v[POSE.focus],
+      tall,
+    }
+  }
+}
+
+export const director = new Director()
+
+/** Camera position for a planet seen from its station, used to lay out labels. */
+export const viewOf = (id: PlanetId, distance: number) => beside(place(id), distance, 20, 10)
+export const heartward = HEART_TURN
+
+useOrrery.subscribe((now, was) => {
+  if (now.running !== was.running) director.measure()
+})

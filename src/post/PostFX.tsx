@@ -25,7 +25,7 @@ const TIERS: Record<Tier, TierSpec> = {
   3: { samples: 4, smaa: false, occlusion: true, focus: true, steps: 24 },
   2: { samples: 2, smaa: false, occlusion: true, focus: true, steps: 16 },
   1: { samples: 0, smaa: true, occlusion: false, focus: false, steps: 10 },
-  0: { samples: 0, smaa: true, occlusion: false, focus: false, steps: 0 },
+  0: { samples: 0, smaa: true, occlusion: false, focus: false, steps: 6 },
 }
 
 export function PostFX() {

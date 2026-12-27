@@ -1,0 +1,566 @@
+import { Group, Matrix4, Quaternion, Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three'
+import { director } from '../core/director'
+import { END_S, LOAD_START } from '../core/stations'
+import type { PlanetId } from '../core/store'
+import { enamel, metal, stock } from '../finish/materials'
+import { HEX } from '../finish/palette'
+import { meshed, pinion, pitch, toothing, wheel } from '../forge/gears'
+import { circle, drillings, slab, window } from '../forge/outline'
+import { plate, put, sweep, turn, weld, type Pose, type Pt } from '../forge/solid'
+import { face } from '../type/face'
+import { inscribe } from '../type/inscription'
+import type { Chapter, Plan } from './chapter'
+import { around, fit, fitMany, upright } from './fit'
+import { BASE, PLACES } from './layout'
+import { orbits, TEETH, turnOrbits } from './orbits'
+
+/**
+ * The frame of the machine: the cage of rings, the name, the column with its five arms,
+ * the two plates and pillars of the base, and the weights that drive it all.
+ */
+
+const TAU = Math.PI * 2
+const RAD = Math.PI / 180
+const YAW = -0.32
+/** Polar axis of the cage, tilted like the Earth's. */
+const TILT = 23.5 * RAD
+
+const MERIDIAN = { teeth: 180, module: 0.6 }
+const CROWN = { teeth: 14, module: 0.6 }
+const STACK_M = 0.16
+const ARBOR = 330
+
+const LINK = 1.46
+const CHAIN = [30, 150, 270] as const
+
+const arc = (r: number, from: number, to: number, n: number, y = 0) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = from + ((to - from) * i) / n
+    return new Vector3(Math.sin(a) * r, y, Math.cos(a) * r)
+  })
+
+/** The machine's own name, set around the front of the horizon ring. */
+function name(): BufferGeometry {
+  const cap = 7
+  const k = cap / face('burin').cap
+  const R = 52.9
+  const { geometry: g } = inscribe({ text: 'THE ORRERY', face: 'burin', align: 'center', depth: 0.13, bevel: 0.016, tracking: 0.07, tolerance: 0.0022, back: true })
+  const p = g.getAttribute('position')
+  const n = g.getAttribute('normal')
+  const pivot = g.getAttribute('aPivot')
+  for (let i = 0; i < p.count; i++) {
+    const px = pivot.getX(i) * k
+    const a = px / R
+    const s = Math.sin(a)
+    const c = Math.cos(a)
+    const x = p.getX(i) * k - px
+    // Baseline on top of the shelf.
+    const y = p.getY(i) * k + cap + 0.71
+    const z = p.getZ(i) * k + R
+    p.setXYZ(i, x * c + z * s, y, z * c - x * s)
+    n.setXYZ(i, n.getX(i) * c + n.getZ(i) * s, n.getY(i), n.getZ(i) * c - n.getX(i) * s)
+  }
+  g.deleteAttribute('aPivot')
+  g.computeBoundingSphere()
+  return g
+}
+
+/** One arm seen from the side: a tapered beam with lightening slots. Root at x = 0, tip at x = length. */
+function beam(length: number): BufferGeometry {
+  const top = (x: number) => 0.62 - 0.26 * (x / length)
+  const low = (x: number) => -1.15 + 0.78 * Math.pow(x / length, 0.7)
+  const n = 14
+  const outer: Pt[] = []
+  for (let i = 0; i <= n; i++) outer.push([1.1 + ((length - 0.6 - 1.1) * i) / n, low(1.1 + ((length - 1.7) * i) / n)])
+  for (let i = n; i >= 0; i--) outer.push([1.1 + ((length - 1.7) * i) / n, top(1.1 + ((length - 1.7) * i) / n)])
+  const holes: Pt[][] = []
+  for (let x = 6.4; x < length - 3; ) {
+    const w = 2.5 - 0.9 * (x / length)
+    const cx = x + w / 2
+    const mid = (top(cx) + low(cx)) / 2
+    const h = (top(cx) - low(cx)) * 0.46
+    holes.push(slab(w, h, h * 0.49, 5).map(([a, b]) => [a + cx, b + mid] as const))
+    x += w + 0.62
+  }
+  return plate(outer, holes, { depth: 0.5, bevel: 0.07 })
+}
+
+/** The post at the end of an arm, from the elbow up to the seat under the planet. */
+function post(height: number): BufferGeometry {
+  const h = height
+  return weld([
+    turn(
+      [
+        [0, -1.1],
+        [0.62, -1.1],
+        [0.98, -0.72],
+        [0.98, 0.62],
+        [0.74, 0.86],
+        [0.5, 0.92],
+        [0.5, 1.2],
+        [0.3, 1.36],
+        [0.22, h * 0.5],
+        [0.3, h - 1.5],
+        [0.52, h - 1.32],
+        [0.52, h - 1.06],
+        [0.3, h - 0.92],
+        [0.34, h - 0.6],
+        [0.62, h - 0.3],
+        [0.98, h - 0.02],
+        [0.86, h + 0.02],
+        [0, h - 0.2],
+      ],
+      { segments: 40, chamfer: 0.05 },
+    ),
+  ])
+}
+
+const parts: Record<string, BufferGeometry> = {}
+
+const steps: (() => void)[] = [
+  () => {
+    parts.horizon = turn(
+      [
+        [47.3, -0.45],
+        [47.9, -0.95],
+        [50.9, -0.95],
+        [51.5, -0.45],
+        [51.5, 0.36],
+        [51.14, 0.72],
+        [50.55, 0.72],
+        [50.55, 0.36],
+        [48.55, 0.36],
+        [48.55, 0.72],
+        [47.66, 0.72],
+        [47.3, 0.36],
+      ],
+      { closed: true, segments: 288, chamfer: 0.09 },
+    )
+    parts.dial = plate(circle(50.5, 240), [circle(48.6, 240)], { depth: 0.24, bevel: 0.03, back: false })
+    parts.tick = plate(slab(0.72, 0.09, 0.02, 1), [], { depth: 0.05, back: false })
+  },
+  () => {
+    const roman = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']
+    const k = 1.02 / face('burin').cap
+    parts.hours = weld(
+      roman.map((text, i) => {
+        const g = inscribe({ text, face: 'burin', align: 'center', depth: 0.09, bevel: 0.008, tolerance: 0.006 }).geometry
+        put(g, { s: k })
+        const a = -(i / 12) * TAU + Math.PI / 2
+        // Heads point outward, so the hours are read from the lamp.
+        return put(put(g, { p: [0, 49.55 + 0.51, 0.15] }), { r: [0, 0, a - Math.PI / 2] })
+      }),
+    )
+  },
+  () => (parts.title = name()),
+  () => {
+    const box: Pt[] = slab(1.7, 0.42, 0.08, 1) as Pt[]
+    const rod = circle(0.11, 8)
+    const up = new Vector3(0, 1, 0)
+    parts.shelf = weld([
+      sweep(arc(52.9, -44 * RAD, 44 * RAD, 72, 0.5), box, up),
+      sweep(arc(52.15, -44 * RAD, 44 * RAD, 72, 4.3), rod, up),
+      ...[-44, -33, -22, -11, 0, 11, 22, 33, 44].map((d) =>
+        put(turn([[0, 0], [0.16, 0], [0.16, 4.2], [0.26, 4.3], [0.26, 4.5], [0, 4.7]], { segments: 10 }), {
+          p: [Math.sin(d * RAD) * 52.15, 0.6, Math.cos(d * RAD) * 52.15],
+          r: [-Math.PI / 2, 0, 0],
+        }),
+      ),
+    ])
+  },
+  () => (parts.meridian = plate(toothing({ ...MERIDIAN, detail: 0 }), [circle(51.8, 200), ...drillings(90, 52.55, 0.2, 8)], { depth: 1.15, bevel: 0.1 })),
+  () => {
+    parts.colure = turn(
+      [
+        [49.9, -0.38],
+        [51.3, -0.38],
+        [51.3, 0.38],
+        [49.9, 0.38],
+      ],
+      { closed: true, segments: 220, chamfer: 0.1 },
+    )
+    parts.tropic = turn(
+      [
+        [41.6, -0.24],
+        [42.4, -0.24],
+        [42.4, 0.24],
+        [41.6, 0.24],
+      ],
+      { closed: true, segments: 180, chamfer: 0.08 },
+    )
+    parts.edge = turn(
+      [
+        [45.1, -0.28],
+        [45.9, -0.28],
+        [45.9, 0.28],
+        [45.1, 0.28],
+      ],
+      { closed: true, segments: 200, chamfer: 0.08 },
+    )
+    parts.picket = put(turn([[0, -2.2], [0.09, -2.2], [0.09, -0.5], [0.2, -0.18], [0.2, 0.18], [0.09, 0.5], [0.09, 2.2], [0, 2.2]], { segments: 8 }), {})
+    parts.medal = turn(
+      [
+        [0, -0.2],
+        [1.72, -0.2],
+        [1.95, -0.06],
+        [1.95, 0.24],
+        [1.72, 0.34],
+        [1.56, 0.34],
+        [1.52, 0.22],
+        [0, 0.24],
+      ],
+      { segments: 40, chamfer: 0.04 },
+    )
+    parts.medalEnamel = turn([[0, 0], [1.5, 0], [1.44, 0.05], [0, 0.11]], { segments: 40 })
+  },
+  () => {
+    // The crown carries the whole cage and drives the meridian ring.
+    parts.crownPinion = pinion({ ...CROWN, width: 1.9, bevel: 0.08, bore: 0.7 })
+    const shield: Pt[] = []
+    for (let i = 0; i <= 24; i++) {
+      const a = -0.5 + ((Math.PI + 1) * i) / 24
+      shield.push([Math.cos(a) * 5.6, Math.sin(a) * 5.6])
+    }
+    shield.push([-3.4, -8.2], [3.4, -8.2])
+    parts.cheek = plate(shield, [circle(0.9, 24), ...drillings(6, 3.5, 0.72, 20, 0.52)], { depth: 0.55, bevel: 0.09 })
+    parts.crownPin = turn([[0, -2.6], [0.68, -2.6], [0.68, 2.6], [0, 2.6]], { segments: 24, chamfer: 0.12 })
+  },
+  () => {
+    parts.column = turn(
+      [
+        [0, -14.4],
+        [5, -14.4],
+        [5, -13.5],
+        [4.2, -13.2],
+        [3.1, -13.0],
+        [2.5, -12.7],
+        [1.25, -12.6],
+        [1.25, -7],
+        [1.7, -6.9],
+        [2.4, -6.6],
+        [2.9, -6.1],
+        [2.6, -5.95],
+        [0, -6.2],
+      ],
+      { segments: 64, chamfer: 0.08 },
+    )
+    parts.arbor = turn([[0, -13.9], [1.2, -13.9], [1.2, -13.4], [0.42, -13.2], [0.42, -6.8], [0.62, -6.7], [0.62, -6.45], [0.3, -6.3], [0, -6.3]], { segments: 28, chamfer: 0.05 })
+  },
+  ...PLACES.map((pl) => () => {
+    const [w, p] = TEETH[pl.id]
+    parts[`stack-${pl.id}`] = wheel({ teeth: w, module: STACK_M, width: 0.46, bevel: 0.035, bore: 1.3, hub: 1.9, rim: 0.5, spokes: 6, bar: 0.4, web: 0.55, boss: true })
+    parts[`pin-${pl.id}`] = pinion({ teeth: p, module: STACK_M, width: 0.52, bevel: 0.03, bore: 0.4 })
+    parts[`beam-${pl.id}`] = weld([
+      beam(pl.orbit),
+      put(turn([[1.36, -0.62], [2.3, -0.62], [2.3, 0.62], [1.36, 0.62]], { closed: true, segments: 40, chamfer: 0.08 }), { r: [-Math.PI / 2, 0, 0] }),
+      // Counterweight behind the column.
+      put(plate(slab(4.6, 0.5, 0.1, 2), [], { depth: 0.42, bevel: 0.05 }), { p: [-3.9, 0, 0] }),
+      put(turn([[0, -0.72], [0.5, -0.66], [1.15, -0.2], [1.25, 0], [1.15, 0.2], [0.5, 0.66], [0, 0.72]], { segments: 32 }), { p: [-6.5, 0, 0], r: [-Math.PI / 2, 0, 0] }),
+    ])
+    parts[`post-${pl.id}`] = post(-pl.arm - pl.radius - 0.35)
+  }),
+  () => {
+    const arches = Array.from({ length: 12 }, (_, i) => window({ r1: 10, r2: 29.6, count: 12, index: i, bar: 2.1, round: 1.1, arch: 0.42 }))
+    const eyes = Array.from({ length: 12 }, (_, i) => {
+      const a = ((i + 0.5) / 12) * TAU
+      return circle(1.15, 24, Math.cos(a) * 28.9, Math.sin(a) * 28.9)
+    })
+    parts.topPlate = plate(circle(BASE.r, 200), [circle(5.4, 48), ...arches, ...eyes], { depth: 1.2, bevel: 0.13 })
+  },
+  () => {
+    parts.cornice = turn(
+      [
+        [31.4, -0.9],
+        [33.2, -0.9],
+        [34.6, -0.2],
+        [34.9, 0.35],
+        [34.9, 0.9],
+        [34.3, 1.15],
+        [31.4, 1.15],
+      ],
+      { closed: true, segments: 200, chamfer: 0.12 },
+    )
+    parts.bottomPlate = plate(circle(BASE.r, 200), [...drillings(24, 31, 0.8, 18), ...drillings(12, 24, 2.6, 32, 0.26)], { depth: 1.3, bevel: 0.14 })
+    parts.bowl = turn(
+      [
+        [0, -29],
+        [0.7, -28.7],
+        [1.2, -27.6],
+        [0.8, -26.4],
+        [1.6, -25.8],
+        [2.6, -24],
+        [2.1, -22.2],
+        [3.4, -21.4],
+        [3.8, -20.4],
+        [3.2, -19.4],
+        [6, -17.4],
+        [11.5, -14],
+        [17.6, -9.4],
+        [22.8, -4.6],
+        [25.2, -2.1],
+        [26.6, -1.8],
+        [26.6, -0.6],
+        [28.4, -0.4],
+        [28.4, 0],
+        [0, 0],
+      ],
+      { segments: 128, chamfer: 0.12 },
+    )
+  },
+  () => {
+    const H = BASE.top - BASE.floor - 1.3
+    parts.shaft = turn([[0, 2.4], [0.86, 2.4], [0.98, H * 0.34], [0.78, H - 3], [0, H - 3]], { segments: 28 })
+    const foot: (readonly [number, number])[] = [
+      [0, 0],
+      [1.9, 0],
+      [1.9, 0.6],
+      [1.5, 0.95],
+      [1.5, 1.35],
+      [1.72, 1.7],
+      [1.5, 2.05],
+      [1.05, 2.3],
+      [1.05, 2.7],
+      [0, 2.7],
+    ]
+    const head = foot.map(([r, z]) => [r * 0.94, H - z * 1.15] as const).reverse()
+    parts.capital = weld([turn(foot, { segments: 32, chamfer: 0.06 }), turn(head, { segments: 32, chamfer: 0.06 })])
+    parts.collar = turn([[0.9, -0.35], [1.22, -0.2], [1.22, 0.2], [0.9, 0.35]], { closed: true, segments: 28, chamfer: 0.05 })
+    parts.gallery = turn([[32.6, -0.4], [33.6, -0.4], [33.6, 0.4], [32.6, 0.4]], { closed: true, segments: 180, chamfer: 0.1 })
+    parts.screw = weld([
+      turn([[0, 0], [0.42, 0], [0.42, 0.2], [0.3, 0.32], [0, 0.34]], { segments: 18, chamfer: 0.03 }),
+      put(plate(slab(0.62, 0.1, 0.02, 1), [], { depth: 0.04, dirt: 1 }), { p: [0, 0, 0.35] }),
+    ])
+  },
+  () => {
+    // Cradle arms rise from the base and hold the horizon ring.
+    const a = new Vector3(33, -14.6, 0)
+    const b = new Vector3(45, -17.2, 0)
+    const c = new Vector3(45.5, -7, 0)
+    const d = new Vector3(48.9, -1, 0)
+    const path = Array.from({ length: 25 }, (_, i) => {
+      const t = i / 24
+      const u = 1 - t
+      return new Vector3()
+        .addScaledVector(a, u * u * u)
+        .addScaledVector(b, 3 * u * u * t)
+        .addScaledVector(c, 3 * u * t * t)
+        .addScaledVector(d, t * t * t)
+    })
+    parts.cradle = weld([
+      sweep(path, slab(0.8, 1.9, 0.2, 2), new Vector3(0, 0, 1).cross(new Vector3(1, 0, 0)), (t) => 1.15 - 0.5 * t),
+      put(turn([[0, -0.7], [0.95, -0.7], [0.95, 0.7], [0, 0.7]], { segments: 32, chamfer: 0.12 }), { p: [38.6, -15.55, 0] }),
+      put(turn([[0, -0.62], [0.7, -0.62], [0.7, 0.62], [0, 0.62]], { segments: 28, chamfer: 0.1 }), { p: [45, -8.6, 0] }),
+    ])
+  },
+  () => {
+    const n = 26
+    const half = 0.52
+    const loop = Array.from({ length: n + 1 }, (_, i) => {
+      const t = (i / n) * TAU
+      return new Vector3(Math.cos(t) * 0.46, Math.sin(t) * 0.5 + Math.sign(Math.sin(t)) * half * Math.min(1, Math.abs(Math.sin(t)) * 3), 0)
+    })
+    parts.link = sweep(loop, circle(0.17, 8), new Vector3(0, 0, 1))
+    parts.weight = turn(
+      [
+        [0, -8],
+        [0.5, -7.8],
+        [0.8, -7.2],
+        [0.5, -6.7],
+        [2.2, -6.5],
+        [2.6, -6.1],
+        [2.6, -4.4],
+        [2.48, -4.3],
+        [2.48, 4.3],
+        [2.6, 4.4],
+        [2.6, 6.1],
+        [2.2, 6.6],
+        [1, 7.1],
+        [0.78, 7.6],
+        [0.78, 11],
+        [0.5, 11.3],
+        [0, 11.3],
+      ],
+      { segments: 48, chamfer: 0.08 },
+    )
+    parts.drumBox = weld([
+      plate(slab(4.6, 6.4, 1.2, 6), [circle(1.1, 24)], { depth: 0.5, bevel: 0.09, z: 1.25 }),
+      plate(slab(4.6, 6.4, 1.2, 6), [circle(1.1, 24)], { depth: 0.5, bevel: 0.09, z: -1.25 }),
+      turn([[0, -1.9], [1.05, -1.9], [1.05, 1.9], [0, 1.9]], { segments: 28, chamfer: 0.1 }),
+      turn([[0, -0.95], [2, -0.95], [1.5, -0.3], [1.5, 0.3], [2, 0.95], [0, 0.95]], { segments: 40, chamfer: 0.05 }),
+    ])
+  },
+]
+
+function assemble(): Chapter {
+  const root = new Group()
+  const steel = stock.steel()
+  const black = stock.black()
+  const lathe = stock.lathe()
+  const bar = stock.bar()
+  const ringBrass = metal({ patina: 0.62, tarnish: 0.7, roughness: 0.36, scale: 0.06, edge: 0.9 })
+  const plateBrass = metal({ finish: 'perlage', patina: 0.5, tarnish: 0.65, roughness: 0.36, spot: 1.35, grain: 0.1, anisotropy: 0.7, scale: 0.06 })
+  const plateSteel = metal({ color: '#26282a', finish: 'perlage', patina: 0.05, tarnish: 0.3, roughness: 0.42, spot: 1.35, grain: 0.1, anisotropy: 0.7, scale: 0.06, edgeInk: '#8d816a' })
+  const inkSteel = metal({ color: '#15161a', patina: 0, tarnish: 0, edge: 0, roughness: 0.6 })
+  const face = enamel({ rim: 0, crackle: 0.6, mottle: 0.3, scale: 0.12 })
+  const letters = enamel({ rim: 1, glow: 0.1, scale: 0.22, mottle: 0.16, crackle: 0.25 })
+  const green = enamel({ color: HEX.verdigris, rim: 0, mottle: 0.5, crackle: 0.5, scale: 0.5 })
+
+  // Cage
+  const horizon = upright(root)
+  fit(horizon, parts.horizon, ringBrass)
+  const dial = new Group()
+  dial.position.z = 0.42
+  horizon.add(dial)
+  fit(dial, parts.dial, face, { cast: false })
+  fit(dial, parts.hours, inkSteel, { cast: false })
+  fitMany(
+    dial,
+    parts.tick,
+    inkSteel,
+    Array.from({ length: 360 }, (_, i): Pose => {
+      const a = (i / 360) * TAU
+      const long = i % 5 === 0
+      const r = long ? 48.98 : 48.84
+      return { p: [Math.cos(a) * r, Math.sin(a) * r, 0.14], r: [0, 0, a], s: [long ? 1 : 0.6, long ? 1.6 : 1, 1] }
+    }),
+    { cast: false },
+  )
+  fit(root, parts.title, letters)
+  fit(root, parts.shelf, lathe)
+
+  const vertical = new Group()
+  vertical.rotation.y = YAW
+  root.add(vertical)
+  const meridian = fit(vertical, parts.meridian, ringBrass)
+  fit(vertical, parts.colure, ringBrass, { r: [0, Math.PI / 2, 0] })
+  const crownAt = pitch(MERIDIAN.teeth, MERIDIAN.module) + pitch(CROWN.teeth, CROWN.module)
+  const crown = new Group()
+  crown.position.y = crownAt
+  vertical.add(crown)
+  const crownPinion = fit(crown, parts.crownPinion, stock.wheel())
+  fit(crown, parts.cheek, black, { p: [0, 0, 1.75] })
+  fit(crown, parts.cheek, black, { p: [0, 0, -1.75] })
+  fit(crown, parts.crownPin, lathe)
+
+  const axis = new Vector3(Math.sin(TILT), Math.cos(TILT), 0)
+  const polar = new Group()
+  polar.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), axis)
+  vertical.add(polar)
+  const reach = Math.sqrt(50 * 50 - 42 * 42)
+  for (const side of [-1, 1]) fit(polar, parts.tropic, ringBrass, { p: [0, 0, side * reach] })
+
+  const ecliptic = new Group()
+  ecliptic.rotation.set(-Math.PI / 2 + 0.36, 0.22, 0)
+  root.add(ecliptic)
+  const band = new Group()
+  ecliptic.add(band)
+  for (const side of [-1, 1]) fit(band, parts.edge, ringBrass, { p: [0, 0, side * 2.2] })
+  const spots = Array.from({ length: 144 }, (_, i) => i).filter((i) => i % 12 !== 0)
+  fitMany(
+    band,
+    parts.picket,
+    lathe,
+    spots.map((i): Pose => ({ p: [Math.cos((i / 144) * TAU) * 45.5, Math.sin((i / 144) * TAU) * 45.5, 0] })),
+    { cast: false },
+  )
+  // Twelve medallions that face outward along the radius.
+  const medals = (r: number) =>
+    Array.from({ length: 12 }, (_, i) => {
+      const out = new Vector3(Math.cos((i / 12) * TAU), Math.sin((i / 12) * TAU), 0)
+      const q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), out)
+      return new Matrix4().compose(out.clone().multiplyScalar(r), q, new Vector3(1, 1, 1))
+    })
+  fitMany(band, parts.medal, lathe, medals(45.45))
+  fitMany(band, parts.medalEnamel, green, medals(45.68), { cast: false })
+
+  // Column, wheels and arms
+  const standing = upright(root)
+  fit(standing, parts.column, lathe)
+  const arbor = upright(root)
+  const D = (96 * STACK_M) / 2
+  arbor.position.set(Math.sin(ARBOR * RAD) * D, 0, Math.cos(ARBOR * RAD) * D)
+  fit(arbor, parts.arbor, steel)
+  const arms: { id: PlanetId; turnable: Object3D; wheel: Mesh; pin: Mesh; base: number }[] = []
+  for (const pl of PLACES) {
+    const g = new Group()
+    g.position.y = pl.arm
+    root.add(g)
+    const base = pl.azimuth * RAD - Math.PI / 2
+    const flat = upright(g)
+    const w = fit(flat, parts[`stack-${pl.id}`], stock.wheel(), { p: [0, 0, 0.95] })
+    const arm = new Group()
+    g.add(arm)
+    fit(arm, parts[`beam-${pl.id}`], bar)
+    fit(arm, parts[`post-${pl.id}`], lathe, { p: [pl.orbit, 0, 0], r: [-Math.PI / 2, 0, 0] })
+    const pin = fit(arbor, parts[`pin-${pl.id}`], stock.wheel(), { p: [0, 0, pl.arm + 0.95] })
+    arms.push({ id: pl.id, turnable: arm, wheel: w, pin, base })
+  }
+
+  // Base
+  const deck = upright(root, BASE.top - 0.6)
+  fit(deck, parts.topPlate, plateBrass)
+  fit(deck, parts.cornice, black, { p: [0, 0, -1.76] })
+  fitMany(
+    deck,
+    parts.screw,
+    stock.blued(),
+    Array.from({ length: 24 }, (_, i): Pose => ({ p: [Math.cos(((i + 0.5) / 24) * TAU) * 32.4, Math.sin(((i + 0.5) / 24) * TAU) * 32.4, 0.6], r: [0, 0, i * 1.7] })),
+    { cast: false },
+  )
+  const ground = upright(root, BASE.floor + 0.65)
+  fit(ground, parts.bottomPlate, plateSteel)
+  fit(ground, parts.cornice, black, { p: [0, 0, -1.8] })
+  fit(ground, parts.bowl, ringBrass, { p: [0, 0, -2.6] })
+  const pillars = around(10, 31, BASE.floor + 1.3, 18).map((p): Pose => ({ p: p.p, r: [-Math.PI / 2, 0, 0] }))
+  fitMany(root, parts.shaft, steel, pillars)
+  fitMany(root, parts.capital, lathe, pillars)
+  fitMany(root, parts.collar, lathe, pillars.map((p): Pose => ({ ...p, p: [p.p![0], p.p![1] + 13, p.p![2]] })))
+  fit(upright(root, -45), parts.gallery, lathe)
+  fitMany(root, parts.cradle, bar, around(6, 0, 0, 36))
+
+  // Weights and chains
+  const links: Pose[] = []
+  const count = 36
+  for (const d of CHAIN) {
+    const x = Math.sin(d * RAD) * 37.4
+    const z = Math.cos(d * RAD) * 37.4
+    for (let i = 0; i < count; i++) links.push({ p: [x, -16.5 - i * LINK, z], r: [0, d * RAD + (i % 2) * (Math.PI / 2), 0] })
+    fit(root, parts.drumBox, black, { p: [x, -15.4, z], r: [0, d * RAD + Math.PI / 2, 0] })
+  }
+  const above: Pose[] = Array.from({ length: 70 }, (_, i) => ({ p: [0, crownAt + 6.4 + i * LINK * 1.8, 0], r: [0, YAW + (i % 2) * (Math.PI / 2), 0], s: 1.8 }))
+  const chain = fitMany(root, parts.link, steel, links)
+  fitMany(root, parts.link, steel, above, { cast: false })
+  const weights = fitMany(
+    root,
+    parts.weight,
+    lathe,
+    CHAIN.map((d): Pose => ({ p: [Math.sin(d * RAD) * 37.4, 0, Math.cos(d * RAD) * 37.4], r: [-Math.PI / 2, 0, 0] })),
+  )
+
+  return {
+    root,
+    seen: [[LOAD_START, END_S + 1]],
+    update(dt) {
+      turnOrbits(dt)
+      const c = director.crank
+      dial.rotation.z = -c * 0.06
+      band.rotation.z = c * 0.05
+      meridian.rotation.z = -c * 0.035
+      crownPinion.rotation.z = meshed(meridian.rotation.z, MERIDIAN.teeth, CROWN.teeth, Math.PI / 2)
+      for (const a of arms) {
+        const turned = a.base + orbits[a.id]
+        a.turnable.rotation.y = turned
+        // In the flat group, rotation about local Z equals rotation about world Y.
+        a.wheel.rotation.z = turned
+        const [nw, np] = TEETH[a.id]
+        a.pin.rotation.z = meshed(a.wheel.rotation.z, nw, np, ARBOR * RAD - Math.PI / 2)
+      }
+      const fall = c * 0.22
+      const slack = ((fall % (2 * LINK)) + 2 * LINK) % (2 * LINK)
+      chain.position.y = -slack
+      weights.position.y = -73.5 - Math.max(-9, Math.min(14, fall))
+    },
+  }
+}
+
+export const frame: Plan = { steps, assemble }

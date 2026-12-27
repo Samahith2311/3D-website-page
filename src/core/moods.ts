@@ -82,7 +82,7 @@ const base: Mood = {
 const STATES: readonly State[] = [
   {
     hold: [LOAD_START, -1.9],
-    v: { ...base, key: 3.4, ...at(coreKey, CORE, PALE), cone: 0.42, rim: 0.9, ...from(v3(-0.6, 0.5, -1)), loupe: 0.35, env: 0.95, turn: 0.4, fog: 0.0024, haze: 0.8, gain: 1 },
+    v: { ...base, key: 5.2, ...at(coreKey, CORE, PALE), cone: 0.42, rim: 1.6, ...from(v3(-0.6, 0.5, -1)), loupe: 0.8, env: 1.7, turn: 0.4, fog: 0.0024, haze: 0.8, gain: 1 },
   },
   {
     hold: [-0.7, 1.5],
@@ -90,7 +90,7 @@ const STATES: readonly State[] = [
   },
   {
     hold: [2.2, 2.6],
-    v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.5, turn: 1.2, loupe: 0.4, haze: 0.9, shaft: 0.1 },
+    v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.62, turn: 1.2, loupe: 0.4, haze: 0.34, shaft: 0.1 },
   },
   {
     hold: [3.2, 5.7],

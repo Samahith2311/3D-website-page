@@ -80,7 +80,7 @@ export function PostFX() {
     fx.smaaPass.enabled = t.smaa
     fx.finishPass.renderToScreen = !t.smaa
     fx.smaaPass.renderToScreen = t.smaa
-    fx.haze.uniforms.get('uSteps')!.value = t.steps
+    fx.haze.steps = t.steps
   }, [fx, tier, gl])
 
   useEffect(() => {

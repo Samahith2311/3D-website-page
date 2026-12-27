@@ -21,7 +21,6 @@ export class HazeEffect extends Effect {
       uniform mat4 uShadowM, uInvProj, uCamWorld;
       uniform vec3 uLampInk, uKeyP, uKeyD, uKeyInk;
       uniform float uHaze, uShaft, uCone, uTime;
-      uniform int uSteps;
 
       float glow(vec3 ro, vec3 rd, float d) {
         float b = dot(rd, ro);
@@ -38,31 +37,32 @@ export class HazeEffect extends Effect {
         rd /= d;
         vec3 air = uLampInk * glow(ro, rd, min(d, 420.)) * uHaze;
 
-        if (uShaft > .01 && uSteps > 0) {
+        #if HAZE_STEPS > 0
+        if (uShaft > .01) {
           float far = min(d, 84.);
-          float dt = far / float(uSteps);
+          float dt = far / float(HAZE_STEPS);
           float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uTime);
           float sum = 0.;
-          for (int i = 0; i < 32; i++) {
-            if (i >= uSteps) break;
+          for (int i = 0; i < HAZE_STEPS; i++) {
             vec3 p = ro + rd * dt * (float(i) + jitter);
             vec3 l = p - uKeyP;
             float ld = length(l);
             float c = dot(l / ld, uKeyD);
-            if (c < uCone) continue;
             vec4 sc = uShadowM * vec4(p, 1.);
             sc.xyz /= sc.w;
-            float lit = texture(uShadow, vec3(sc.xy, sc.z - .0004));
-            float mote = texture2D(tGrime, p.zy * .021 + vec2(uTime * .013, 0.)).a;
+            float lit = textureLod(uShadow, vec3(sc.xy, sc.z - .0004), 0.);
+            float mote = textureLod(tGrime, p.zy * .021 + vec2(uTime * .013, 0.), 2.).a;
             sum += lit * smoothstep(uCone, mix(uCone, 1., .45), c) * (.35 + mote * 1.1);
           }
           air += uKeyInk * sum * dt * uShaft * .0105;
         }
+        #endif
         outputColor = vec4(inputColor.rgb + air, inputColor.a);
       }
     `,
       {
         attributes: EffectAttribute.DEPTH,
+        defines: new Map([['HAZE_STEPS', '24']]),
         uniforms: new Map<string, Uniform>([
           ['uShadow', new Uniform<Texture | null>(null)],
           ['tGrime', sheets.grime as Uniform],
@@ -77,10 +77,16 @@ export class HazeEffect extends Effect {
           ['uShaft', new Uniform(0)],
           ['uCone', new Uniform(0.9)],
           ['uTime', new Uniform(0)],
-          ['uSteps', new Uniform(24)],
         ]),
       },
     )
+  }
+
+  /** The step count is compiled in, because graphics drivers unroll a loop of known length. */
+  set steps(n: number) {
+    if (this.defines.get('HAZE_STEPS') === String(n)) return
+    this.defines.set('HAZE_STEPS', String(n))
+    this.setChanged()
   }
 }
 
@@ -91,6 +97,12 @@ export class FinishEffect extends Effect {
       'FinishEffect',
       /* glsl */ `
       uniform float uGain, uDip, uGrain, uTime, uAspect;
+
+      float hash(vec2 p) {
+        vec3 q = fract(vec3(p.xyx) * .1031);
+        q += dot(q, q.yzx + 33.33);
+        return fract((q.x + q.y) * q.z);
+      }
 
       vec3 film(vec3 c) {
         const mat3 A = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777);
@@ -106,10 +118,14 @@ export class FinishEffect extends Effect {
         c *= mix(1., smoothstep(1.02, .22, length(q)), .72);
         c *= 1. - uDip;
         c = film(c * 1.12);
+        // Shadows lean toward verdigris. Black stays black.
         float y = dot(c, vec3(.2126, .7152, .0722));
-        c = mix(c, c * vec3(.90, 1.02, 1.0) + vec3(0., .0022, .0018), (1. - smoothstep(0., .22, y)) * .8);
-        float n = fract(sin(dot(uv * vec2(1937.1, 1283.7) + uTime, vec2(12.9898, 78.233))) * 43758.5453) - .5;
-        c += n * uGrain * (.35 + .65 * (1. - y)) * smoothstep(0., .03, y + .012);
+        c *= mix(vec3(.92, 1.01, 1.02), vec3(1.), smoothstep(0., .25, y));
+        // Grain is added to perceived brightness, so it looks equal in shadows and highlights.
+        vec3 g = sqrt(max(c, 0.));
+        float l = sqrt(max(y, 0.));
+        g += (hash(gl_FragCoord.xy + fract(uTime) * 311.) + hash(gl_FragCoord.xy + fract(uTime) * 173. + 57.) - 1.) * uGrain * smoothstep(.02, .3, l) * (1.1 - .6 * l);
+        c = g * g;
         outputColor = vec4(clamp(c, 0., 1.), 1.);
       }
     `,

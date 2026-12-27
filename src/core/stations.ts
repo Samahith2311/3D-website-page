@@ -81,8 +81,8 @@ export const HEART_S = 17.1
 export const END_S = 20.6
 
 export const path = new Track([
-  key(LOAD_START, { p: onLine(15), l: CORE, fov: 38, sharp: 5, blur: 1.6 }),
-  key(LOAD_END, { p: onLine(12.8), l: CORE, fov: 38, sharp: 5, blur: 1.6, flow: 0.3 }),
+  key(LOAD_START, { p: onLine(12.2).add(v3(-9.6, -2.6, 0)), l: CORE, fov: 36, sharp: 5, blur: 1.6 }),
+  key(LOAD_END, { p: onLine(11.6), l: CORE.clone().add(v3(0, -0.25, 0)), fov: 38, sharp: 5, blur: 1.6, flow: 0.3 }),
   key(-1.25, { p: onLine(0), l: onLine(-22), fov: 46, focus: 60, sharp: 60, blur: 1.4 }),
   key(0, { p: FRONT, l: FRONT_LOOK, fov: 42, tall: [0, 0.16], sharp: 130, blur: 0.6, flow: 0.2 }),
 

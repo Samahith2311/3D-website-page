@@ -1,11 +1,12 @@
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three'
-import { beside, centre, HEART_TURN, place } from '../world/layout'
+import { centre, place } from '../world/layout'
 import { scoreMoods } from './moods'
 import { clamp, damp, mix, smooth, Spring } from './path'
 import { END_S, HEART_S, LOAD_END, LOAD_START, path, POSE, RESTS, stay, stop, stopAt } from './stations'
 import { get, set, useOrrery, type PlanetId, type StopId } from './store'
+import { sound } from '../sound/engine'
 
 gsap.registerPlugin(ScrollTrigger)
 ScrollTrigger.config({ ignoreMobileResize: true })
@@ -27,8 +28,12 @@ class Director {
   runSpeed = 0
   /** 0 is lit, 1 is dark. Used to change view without motion. */
   dip = 0
+  /** 0 is open, 1 is closed. Drawn as a mechanical iris in front of the lens. */
+  shut = 0
   /** Lamp ignition. */
   ignite = 0
+  /** 0 is up, 1 is pulled. */
+  lever = 0
   /** 0 is closed, 1 is fully open. */
   readonly open = { t: 0, id: null as PlanetId | null }
   readonly pose: number[] = new Array(POSE.size).fill(0)
@@ -111,6 +116,8 @@ class Director {
     if (!this.track) return
     this.unit = Math.max(520, window.innerHeight) * 0.92
     const live = get().phase === 'live'
+    // Sections of the readable page sit at the scroll position of their chapter.
+    this.track.style.setProperty('--unit', `${this.unit}px`)
     this.track.style.height = live ? `${Math.ceil(this.maxS * this.unit + window.innerHeight)}px` : '100%'
     ScrollTrigger.refresh()
   }
@@ -154,13 +161,71 @@ class Director {
     })
   }
 
+  /** Puts the camera at a scroll position at once. */
+  hold(s: number) {
+    this.drop()
+    this.place(s)
+    this.spring.snap(s)
+    this.s = this.rest = s
+  }
+
   /** Moves to a chapter without travelling through the machine. The caller hides the change. */
   cut(id: StopId) {
-    this.drop()
     set({ open: null })
-    this.place(stop(id).s)
-    this.spring.snap(this.target)
-    this.rest = this.target
+    this.hold(stop(id).s)
+  }
+
+  /**
+   * Goes to a chapter. A neighbour is reached by moving through the machine.
+   * Anything further away is reached behind the closed iris, so the camera never crosses a wall.
+   */
+  travel(id: StopId, then?: () => void) {
+    const { phase, reduced } = get()
+    if (phase !== 'live') return
+    const s = stop(id).s
+    const far = Math.abs(this.s - s)
+    if (!then && far < 0.05) return
+    if (!then && !reduced && far < 2.4) {
+      this.carryTo(s, 1.6 + far * 0.7)
+      return
+    }
+    const veil = reduced ? 'dip' : 'shut'
+    gsap.killTweensOf(this, 'dip,shut')
+    if (!reduced) sound.slide(0.5)
+    gsap
+      .timeline()
+      .to(this, { [veil]: 1, duration: reduced ? 0.18 : 0.55, ease: 'power2.inOut' })
+      .add(() => {
+        then?.()
+        this.cut(id)
+      })
+      .add(() => void (reduced || sound.slide(0.6)), '+=0.12')
+      .to(this, { [veil]: 0, duration: reduced ? 0.3 : 0.75, ease: 'power2.inOut' })
+  }
+
+  /** The lever has been pulled: the machine starts, the last screens unlock, and the page scrolls out by itself. */
+  start() {
+    if (get().running) return
+    set({ running: true })
+    sound.clunk(1)
+    sound.toll()
+    gsap.to(this, { lever: 1, duration: 0.3, ease: 'power2.in', overwrite: 'auto' })
+    gsap.delayedCall(get().reduced ? 0.6 : 1.5, () => {
+      if (get().running && this.s < HEART_S + 0.4 && this.s > HEART_S - 1) this.carryTo(END_S, 15)
+    })
+  }
+
+  /** Lets go of a lever that was not pulled far enough. */
+  release() {
+    gsap.to(this, { lever: 0, duration: 0.5, ease: 'back.out(1.6)', overwrite: 'auto' })
+  }
+
+  halt() {
+    if (!get().running) return
+    this.travel('heart', () => {
+      this.lever = 0
+      set({ running: false })
+    })
   }
 
   /** Scrolls the page over time. Any input from the visitor takes over at once. */
@@ -336,10 +401,6 @@ class Director {
 }
 
 export const director = new Director()
-
-/** Camera position for a planet seen from its station, used to lay out labels. */
-export const viewOf = (id: PlanetId, distance: number) => beside(place(id), distance, 20, 10)
-export const heartward = HEART_TURN
 
 useOrrery.subscribe((now, was) => {
   if (now.running !== was.running) director.measure()

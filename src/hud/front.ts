@@ -146,7 +146,7 @@ function focusRing() {
 /** Nine steel blades that close over the lens. */
 function shutter() {
   const D = 1.2
-  const iris = new Iris(9, 1, polish(metal({ color: '#232527', finish: 'straight', scale: 0.9, roughness: 0.4, patina: 0, tarnish: 0.25, edgeInk: '#b08d52', edge: 0.9 })), 0.016)
+  const iris = new Iris(9, 1, polish(metal({ color: '#3a3d40', finish: 'straight', scale: 0.9, roughness: 0.4, patina: 0, tarnish: 0.25, edgeInk: '#b08d52', edge: 0.9 })), 0.016)
   onHud(iris.mesh)
   iris.mesh.visible = false
   return {

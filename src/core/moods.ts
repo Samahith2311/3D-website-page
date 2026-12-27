@@ -79,6 +79,8 @@ const base: Mood = {
   gain: 1,
 }
 
+const cathedral: Mood = { ...base, lamp: 0.8, key: 6, ...at(MIRROR, v3(12, -46, 0), LAMP), cone: 0.42, rim: 0.5, ...from(v3(0.8, 0.7, 0.5)), env: 0.66, turn: 1.9, loupe: 3.2, fog: 0.006, haze: 0.25, shaft: 0.32 }
+
 const STATES: readonly State[] = [
   {
     hold: [LOAD_START, -1.9],
@@ -89,12 +91,17 @@ const STATES: readonly State[] = [
     v: { ...base, key: 1.5, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(0.9, 0.35, -1)), env: 0.62, turn: 0.2, loupe: 0, haze: 1.1 },
   },
   {
-    hold: [2.2, 2.6],
+    hold: [2.15, 2.35],
     v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.62, turn: 1.2, loupe: 0.4, haze: 0.34, shaft: 0.1 },
   },
   {
-    hold: [3.2, 5.7],
-    v: { ...base, lamp: 0.8, key: 9, ...at(MIRROR, v3(12, -34, 0), LAMP), cone: 0.4, rim: 0.35, ...from(v3(0.3, 1, 0.5)), env: 0.3, turn: 1.9, loupe: 1.5, fog: 0.006, haze: 0.5, shaft: 1, gain: 1.05 },
+    hold: [3.0, 4.4],
+    v: cathedral,
+  },
+  {
+    // Standing in the beam itself: thinner air, so the rose window stays readable.
+    hold: [5.0, 5.75],
+    v: { ...cathedral, key: 4.5, env: 0.66, shaft: 0.1, loupe: 2.4 },
   },
   {
     hold: [6.3, 6.9],
@@ -142,6 +149,10 @@ export function scoreMoods(tl: gsap.core.Timeline, time: (s: number) => number) 
     const t0 = time(a.hold[1])
     const t1 = time(b.hold[0])
     const half = (t1 - t0) / 2
+    if (MOVES.every((k) => a.v[k] === b.v[k])) {
+      tl.to(mood, { ...b.v, duration: t1 - t0, ease: 'sine.inOut' }, t0)
+      continue
+    }
     const { key, ...rest } = b.v
     const move: Partial<Mood> = {}
     for (const k of MOVES) {

@@ -11,9 +11,9 @@ export const BASE = { r: 34, top: -14, floor: -54 } as const
 export const HEART_TURN = Math.PI / 6
 
 /** The mirror hung outside the base, which throws lamplight in through the rose window. */
-export const MIRROR = new Vector3(-62, -25, 0)
+export const MIRROR = new Vector3(-62, -30, 0)
 /** Centre of the rose window. */
-export const ROSE = new Vector3(-20, -34, 0)
+export const ROSE = new Vector3(-20, -39, 0)
 
 export interface Place {
   id: PlanetId

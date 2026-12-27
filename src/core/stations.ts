@@ -91,14 +91,16 @@ export const path = new Track([
   key(2.35, { p: v3(86, -8, 27), l: v3(0, -27, 0), fov: 44, sharp: 50, blur: 1.2 }),
 
   // Gear Cathedral.
-  key(3.05, { p: v3(47, -21, 8), l: v3(4, -32, 0), fov: 48, sharp: 26, blur: 1.4 }),
-  key(3.85, { p: v3(25, -32, 2.4), l: v3(-6, -28.5, -1.4), fov: 52, wide: [0.16, 0], tall: [0, 0.18], focus: 24, sharp: 18, blur: 1.8, flow: 0.4 }),
-  key(5.0, { p: v3(9, -37, -0.8), l: v3(-20, -34, 0), fov: 50, wide: [0.2, 0], tall: [0, 0.2], focus: 27, sharp: 20, blur: 1.8, flow: 0.4 }),
-  key(5.8, { p: v3(-19.6, -34, 0), l: v3(-44, -31, 0), fov: 52, sharp: 24, blur: 1.6 }),
+  key(3.0, { p: v3(58, -31, 23), l: v3(6, -33, 1), fov: 47, sharp: 40, blur: 1.2 }),
+  key(3.75, { p: v3(44, -41.6, -0.6), l: v3(0, -37.2, 0), fov: 50, wide: [0.16, 0], tall: [0, 0.18], focus: 36, sharp: 36, blur: 1.4, flow: 0.35 }),
+  key(4.45, { p: v3(18, -38.2, 0.2), l: v3(-20, -36.4, 0), fov: 54, focus: 24, sharp: 24, blur: 1.6 }),
+  key(5.1, { p: v3(3, -41, 0.5), l: v3(-20, -38.6, 0), fov: 54, wide: [0.2, 0], tall: [0, 0.2], focus: 24, sharp: 20, blur: 1.8, flow: 0.4 }),
+  key(5.8, { p: v3(-19.4, -39, 0), l: v3(-44, -34.5, -2), fov: 52, sharp: 24, blur: 1.6 }),
 
-  // Out past the mirror and up, turning toward the planets.
-  key(6.4, { p: v3(-39, -26, 3), l: v3(-58, -13, -18), fov: 48, sharp: 30, blur: 1.4 }),
-  key(7.0, { p: v3(-39, -7, 11), l: v3(-31, -1, -20), fov: 43, sharp: 30, blur: 1.6 }),
+  // Out past the mirror and up, in a wide turn that keeps the mirror in sight until the rings appear.
+  key(6.3, { p: v3(-36, -33, 9), l: v3(-56, -29, -13), fov: 50, focus: 26, sharp: 30, blur: 1.2 }),
+  key(6.75, { p: v3(-43, -19, 15), l: v3(-45, -12, -15), fov: 48, focus: 30, sharp: 40, blur: 1.2 }),
+  key(7.15, { p: v3(-36, -3.5, 14), l: v3(-20, -2, -14), fov: 43, sharp: 26, blur: 1.6 }),
 
   ...visit('cinder'),
   ...visit('rime'),
@@ -126,7 +128,7 @@ export interface Stop {
 
 export const STOPS: readonly Stop[] = [
   { id: 'arrival', s: 0, name: 'Arrival' },
-  { id: 'cathedral', s: 3.85, name: 'Gear Cathedral' },
+  { id: 'cathedral', s: 3.75, name: 'Gear Cathedral' },
   { id: 'cinder', s: VISITS.cinder.s + STAY / 2, name: 'Cinder' },
   { id: 'rime', s: VISITS.rime.s + STAY / 2, name: 'Rime' },
   { id: 'fathom', s: VISITS.fathom.s + STAY / 2, name: 'Fathom' },
@@ -138,7 +140,7 @@ export const STOPS: readonly Stop[] = [
 export const stop = (id: StopId) => STOPS.find((x) => x.id === id)!
 
 /** Places to stand still when motion is reduced. */
-export const RESTS: readonly number[] = [0, 1.35, 3.85, 5, ...STOPS.slice(2, 7).map((x) => x.s), HEART_S, END_S]
+export const RESTS: readonly number[] = [0, 1.35, 3.75, 5.1, ...STOPS.slice(2, 7).map((x) => x.s), HEART_S, END_S]
 
 /** The chapter that owns a scroll position. */
 export function stopAt(s: number): StopId {

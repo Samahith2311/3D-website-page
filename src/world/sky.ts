@@ -237,10 +237,11 @@ function assemble(): Chapter {
       const a = orbits.remnant
       u.uOrbit.value.set(Math.cos(a), Math.sin(a))
       // The key is made to fit the window, so a phone sees all of it.
-      const { half } = director.still(END_S, aspect)
+      const { half, tall } = director.still(END_S, aspect)
       const wide = half * aspect * (186 - AT.z)
       u.uFit.value = Math.min(1, (wide * 0.86) / LONG)
-      ;(u.uHome.value as Vector3).set(0, AT.y * (half / 0.466) * 0.82 + 19, AT.z)
+      // On a tall page the picture is shifted up to make room for text, so the key hangs a little lower.
+      ;(u.uHome.value as Vector3).set(0, AT.y * (half / 0.466) * 0.82 + 19 - 0.156 * tall * half * (186 - AT.z), AT.z)
       points.geometry.setDrawRange(0, Math.round(COUNT * DENSITY[get().tier]))
     },
   }

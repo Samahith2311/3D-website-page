@@ -125,7 +125,7 @@ export const path = new Track([
   // Unlocked by the lever: out through the opened lamp, back to the front, and up.
   key(18.0, { p: heart(0, 9.5, 17), l: v3(0, 3, 0), fov: 54, sharp: 24, blur: 1 }),
   key(19.2, { p: v3(15, 34, 92), l: v3(0, 10, 0), fov: 50, sharp: 700, blur: 0.5 }),
-  key(END_S, { p: v3(0, 42, 186), l: v3(0, 31, 0), fov: 50, wide: [0.22, 0], tall: [0, 0.06], sharp: 900, blur: 0.3, flow: 0 }),
+  key(END_S, { p: v3(0, 42, 186), l: v3(0, 31, 0), fov: 50, wide: [0.22, 0], tall: [0, 0.28], sharp: 900, blur: 0.3, flow: 0 }),
 ])
 
 export interface Stop {

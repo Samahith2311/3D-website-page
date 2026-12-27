@@ -10,6 +10,7 @@ import { useOrrery, type Tier } from '../core/store'
 import { filterKey, hush, lightInstruments, lights } from '../world/lights'
 import { mirrors } from '../world/reflection'
 import { FinishEffect, HazeEffect, HudPass } from './effects'
+import { FirstLight, stage } from './stage'
 
 interface TierSpec {
   samples: number
@@ -25,9 +26,6 @@ const TIERS: Record<Tier, TierSpec> = {
   1: { samples: 0, smaa: true, occlusion: false, focus: false, steps: 10 },
   0: { samples: 0, smaa: true, occlusion: false, focus: false, steps: 0 },
 }
-
-/** Gives the loader access to the buffer materials must be compiled for. */
-export const stage: { composer: EffectComposer | null } = { composer: null }
 
 export function PostFX() {
   const gl = useThree((s) => s.gl)
@@ -93,8 +91,15 @@ export function PostFX() {
   }, [fx, size, dpr])
 
   const px = useMemo(() => new Vector2(), [])
+  const first = useMemo(() => new FirstLight(), [])
 
   useFrame(({ clock }, dt) => {
+    gl.shadowMap.autoUpdate = false
+    if (!stage.ready) {
+      gl.shadowMap.needsUpdate = false
+      first.draw(gl, scene, camera, size.width / size.height)
+      return
+    }
     const time = clock.elapsedTime
     const { haze, finish, focus, composer } = fx
     const u = (e: HazeEffect | FinishEffect, name: string) => e.uniforms.get(name)!
@@ -128,7 +133,6 @@ export function PostFX() {
 
     gl.info.autoReset = false
     gl.info.reset()
-    gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = mood.key > 0.01
     // Places are worked out once, then every pass of this frame uses them.
     scene.updateMatrixWorld()

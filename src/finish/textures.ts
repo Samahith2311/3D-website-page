@@ -97,7 +97,7 @@ const ROCK = /* glsl */ `
   }
 `
 
-function bake(gl: WebGLRenderer, body: string, size: number): Texture {
+async function bake(gl: WebGLRenderer, body: string, size: number): Promise<Texture> {
   const target = new WebGLRenderTarget(size, size, {
     format: RGBAFormat,
     type: UnsignedByteType,
@@ -119,10 +119,14 @@ function bake(gl: WebGLRenderer, body: string, size: number): Texture {
   const quad = new Mesh(new PlaneGeometry(2, 2), material)
   quad.frustumCulled = false
   const scene = new Scene().add(quad)
-  const before = gl.getRenderTarget()
+  const eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   gl.setRenderTarget(target)
-  gl.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
-  gl.setRenderTarget(before)
+  const ready = gl.compileAsync(scene, eye)
+  gl.setRenderTarget(null)
+  await ready
+  gl.setRenderTarget(target)
+  gl.render(scene, eye)
+  gl.setRenderTarget(null)
   quad.geometry.dispose()
   material.dispose()
   return target.texture
@@ -134,10 +138,10 @@ export const sheets = {
   rock: { value: null as Texture | null },
 }
 
-export function bakeGrime(gl: WebGLRenderer) {
-  sheets.grime.value ??= bake(gl, GRIME, 1024)
+export async function bakeGrime(gl: WebGLRenderer) {
+  sheets.grime.value ??= await bake(gl, GRIME, 1024)
 }
 
-export function bakeRock(gl: WebGLRenderer) {
-  sheets.rock.value ??= bake(gl, ROCK, 1024)
+export async function bakeRock(gl: WebGLRenderer) {
+  sheets.rock.value ??= await bake(gl, ROCK, 1024)
 }

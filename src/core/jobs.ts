@@ -3,7 +3,7 @@ import { set } from './store'
 /**
  * Loading is twelve real jobs, one for each wheel of the loading core.
  * Progress is finished work divided by total work. Weights are measured costs in milliseconds
- * (see README), so the drums move at a fairly even pace. Nothing here waits on a clock.
+ * (tools/probe.mjs prints them), so the drums move at a fairly even pace. Nothing here waits on a clock.
  */
 export interface Job {
   id: string
@@ -12,20 +12,20 @@ export interface Job {
   weight: number
 }
 
-/** In clock order. The first three make the loading core itself possible. */
+/** In clock order. The first makes the loading core itself possible. Several of the others run at the same time. */
 export const JOBS = [
-  { id: 'letters', label: 'Cutting small letters', weight: 60 },
-  { id: 'grime', label: 'Ageing the brass', weight: 90 },
-  { id: 'rock', label: 'Breaking rock and ice', weight: 90 },
-  { id: 'titles', label: 'Cutting the titles', weight: 60 },
-  { id: 'drawings', label: 'Unrolling the drawings', weight: 120 },
-  { id: 'frame', label: 'Raising the frame', weight: 260 },
-  { id: 'wheels', label: 'Cutting the great wheels', weight: 320 },
-  { id: 'worlds', label: 'Turning the planets', weight: 300 },
-  { id: 'heart', label: 'Hanging the balance', weight: 220 },
-  { id: 'assembly', label: 'Fitting the parts', weight: 300 },
-  { id: 'shaders', label: 'Polishing', weight: 2600 },
-  { id: 'light', label: 'Trimming the lamp', weight: 900 },
+  { id: 'letters', label: 'Cutting small letters', weight: 50 },
+  { id: 'grime', label: 'Ageing the brass', weight: 120 },
+  { id: 'rock', label: 'Breaking rock and ice', weight: 100 },
+  { id: 'titles', label: 'Cutting the titles', weight: 180 },
+  { id: 'drawings', label: 'Unrolling the drawings', weight: 80 },
+  { id: 'frame', label: 'Raising the frame', weight: 100 },
+  { id: 'wheels', label: 'Cutting the great wheels', weight: 400 },
+  { id: 'worlds', label: 'Turning the planets', weight: 120 },
+  { id: 'heart', label: 'Hanging the balance', weight: 100 },
+  { id: 'assembly', label: 'Fitting the parts', weight: 80 },
+  { id: 'shaders', label: 'Polishing', weight: 500 },
+  { id: 'light', label: 'Trimming the lamp', weight: 300 },
 ] as const satisfies readonly Job[]
 
 export type JobId = (typeof JOBS)[number]['id']

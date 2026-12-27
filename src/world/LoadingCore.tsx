@@ -1,19 +1,22 @@
 import { useFrame } from '@react-three/fiber'
 import { gsap } from 'gsap'
 import { useEffect, useMemo, useState } from 'react'
-import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three'
+import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type MeshPhysicalMaterial } from 'three'
 import { director } from '../core/director'
 import { isDone, JOBS, onJobDone } from '../core/jobs'
-import { Spring } from '../core/path'
+import { damp, Spring } from '../core/path'
 import { get, set } from '../core/store'
 import { enamel, knobs, metal, stock } from '../finish/materials'
+import { rough, roughLight } from '../finish/rough'
 import { innerToothing, meshed, toothing, wheel } from '../forge/gears'
 import { Iris } from '../forge/iris'
 import { circle, drillings, slab } from '../forge/outline'
 import { plate, put, turn, weld } from '../forge/solid'
 import { sound } from '../sound/engine'
 import { inscribe } from '../type/inscription'
+import { separate } from './fit'
 import { APPROACH, CORE } from './layout'
+import { lights } from './lights'
 
 /**
  * The loading core: a planetary gear set with an open bore.
@@ -230,14 +233,30 @@ function build() {
   word.position.set(0, -0.44, 0.07)
   door.add(word)
 
-  return { root, ring, sun, wheels, jewels, iris, hinge, bolts, drums }
+  const status = new Status()
+  root.add(status.mesh)
+
+  separate(root)
+  const polished: [Mesh, MeshPhysicalMaterial][] = []
+  root.traverse((o) => {
+    if (o instanceof Mesh) polished.push([o, o.material])
+  })
+  /** Until its shaders are compiled the core is shown unpolished. */
+  const dress = (done: boolean) => {
+    for (const [mesh, m] of polished) mesh.material = done ? m : rough(m)
+  }
+  dress(false)
+
+  return { root, ring, sun, wheels, jewels, iris, hinge, bolts, drums, status, dress }
 }
+
+export type Core = ReturnType<typeof build>
 
 /** The line under the core: what is being made right now. */
 class Status {
-  readonly mesh = new Mesh(undefined, enamel({ glow: 0.34, louvre: true, scale: 1 }))
+  readonly mesh: Mesh = new Mesh(undefined, enamel({ glow: 0.34, louvre: true, scale: 1 }))
   private shown = ''
-  private readonly turnKnob = knobs(this.mesh.material).uTurn
+  private readonly turnKnob = knobs(this.mesh.material as MeshPhysicalMaterial).uTurn
 
   constructor() {
     this.mesh.scale.setScalar(0.27)
@@ -260,15 +279,14 @@ class Status {
   }
 }
 
-export function LoadingCore({ onOpen }: { onOpen: () => void }) {
+export function LoadingCore({ onBuilt, onOpen }: { onBuilt: (core: Core) => void; onOpen: () => void }) {
   const core = useMemo(build, [])
-  const status = useMemo(() => new Status(), [])
   const [gone, setGone] = useState(false)
 
   const state = useMemo(
     () => ({
       seats: Array.from({ length: COUNT }, (): Seat => ({ out: 3.4, z: 3.8, spin: 5, jewel: 0, here: false, home: false })),
-      shown: new Spring(0, 7),
+      shown: new Spring(0, 10),
       sun: 0,
       kick: 0,
       bolt: 0,
@@ -280,8 +298,9 @@ export function LoadingCore({ onOpen }: { onOpen: () => void }) {
     [],
   )
 
+  useEffect(() => onBuilt(core), [core, onBuilt])
+
   useEffect(() => {
-    core.root.add(status.mesh)
     const seat = (i: number, wait = 0) => {
       const w = state.seats[i]
       if (w.here) return
@@ -302,7 +321,7 @@ export function LoadingCore({ onOpen }: { onOpen: () => void }) {
     let queued = 0
     for (let i = 0; i < COUNT; i++) if (isDone(i)) seat(i, 0.12 * queued++)
     return onJobDone((i) => seat(i))
-  }, [core, state, status])
+  }, [state])
 
   const tmp = useMemo(() => ({ m: new Matrix4(), q: new Quaternion(), p: new Vector3(), s: new Vector3(), z: new Vector3(0, 0, 1) }), [])
 
@@ -354,19 +373,21 @@ export function LoadingCore({ onOpen }: { onOpen: () => void }) {
     core.bolts.instanceMatrix.needsUpdate = true
     core.hinge.rotation.y = -state.swing
     core.iris.set(state.iris)
-    status.step(state.opening ? '' : job, dt)
+    core.status.step(state.opening ? '' : job, dt)
+    roughLight.uLit.value = damp(roughLight.uLit.value, 1, 6, dt)
+    roughLight.uLamp.value.copy(lights.key.position)
 
     if (!state.opening && phase === 'loading' && shown === 100 && seats.every((w) => w.home)) {
       state.opening = true
       set({ phase: 'unlocking' })
       const quick = reduced ? 0.5 : 1
       gsap
-        .timeline({ delay: 0.25 })
-        .to(state, { kick: Math.PI / 3, duration: 1.5 * quick, ease: 'power3.inOut' }, 0)
-        .to(state, { bolt: 1, duration: 0.35, ease: 'power2.in', onStart: () => sound.clunk(0.7) }, 0.55 * quick)
-        .to(state, { swing: 2.05, duration: 1.9 * quick, ease: 'power2.inOut' }, 0.95 * quick)
-        .to(state, { iris: 1, duration: 1.5 * quick, ease: 'power2.inOut', onStart: () => sound.clunk(1) }, 1.55 * quick)
-        .add(onOpen, 1.7 * quick)
+        .timeline({ delay: 0.1 })
+        .to(state, { kick: Math.PI / 3, duration: 1.2 * quick, ease: 'power3.inOut' }, 0)
+        .to(state, { bolt: 1, duration: 0.3, ease: 'power2.in', onStart: () => sound.clunk(0.7) }, 0.15 * quick)
+        .to(state, { swing: 2.05, duration: 1.6 * quick, ease: 'power2.inOut' }, 0.35 * quick)
+        .to(state, { iris: 1, duration: 1.3 * quick, ease: 'power2.inOut', onStart: () => sound.clunk(1) }, 0.8 * quick)
+        .add(onOpen, 0.7 * quick)
     }
     if (phase === 'live' || (phase === 'unlocking' && director.s > -0.35)) {
       core.root.visible = false

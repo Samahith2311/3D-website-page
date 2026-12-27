@@ -30,6 +30,8 @@ class Director {
   dip = 0
   /** 0 is open, 1 is closed. Drawn as a mechanical iris in front of the lens. */
   shut = 0
+  /** Workshop light during loading: 0 before the metal is polished, 1 after. */
+  lit = 0
   /** Lamp ignition. */
   ignite = 0
   /** 0 is up, 1 is pulled. */

@@ -29,7 +29,7 @@ export function Studio() {
     director.ratio = gl.getPixelRatio()
     director.update(dt, camera as PerspectiveCamera, size.width, size.height)
     updateLights(dt, camera as PerspectiveCamera)
-    scene.environmentIntensity = mood.env
+    scene.environmentIntensity = mood.env * director.lit
     scene.environmentRotation.y = mood.turn
     // Before the lamp is lit, darkness hides everything beyond the loading core.
     ;(scene.fog as FogExp2).density = mood.fog + (1 - director.ignite) * 0.03

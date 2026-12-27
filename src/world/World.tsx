@@ -1,22 +1,23 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { controls } from '../core/controls'
 import { director } from '../core/director'
 import { Monitor } from '../core/quality'
 import { get, set } from '../core/store'
-import { front, type Front } from '../hud/front'
+import type { Front } from '../hud/front'
 import { measurePage } from '../hud/lens'
 import { sound } from '../sound/engine'
 import type { PerspectiveCamera } from 'three'
 import { build, prepare } from './boot'
 import { inside, type Chapter } from './chapter'
-import { LoadingCore } from './LoadingCore'
+import { LoadingCore, type Core } from './LoadingCore'
 
 /** Loads the machine, then shows and moves whichever chapters can be seen. */
 export function World() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
-  const [core, setCore] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const handOver = useRef<(core: Core) => void>(null)
   const chapters = useRef<Chapter[]>([])
   const lens = useRef<Front | null>(null)
   const turned = useRef(0)
@@ -30,11 +31,15 @@ export function World() {
     const site = { gl, scene }
     void (async () => {
       try {
-        await prepare(site)
-        lens.current = front()
-        scene.add(lens.current.root)
-        setCore(true)
-        chapters.current = await build(site, (c) => scene.add(c.root))
+        await prepare()
+        const core = new Promise<Core>((done) => (handOver.current = done))
+        setLoading(true)
+        chapters.current = await build(
+          site,
+          await core,
+          (f) => (lens.current = f),
+          (c) => scene.add(c.root),
+        )
         ready.current = true
       } catch (error) {
         console.error(error)
@@ -71,5 +76,7 @@ export function World() {
     if (get().phase === 'live') monitor.sample(dt)
   })
 
-  return core ? <LoadingCore onOpen={() => void director.launch()} /> : null
+  const built = useCallback((core: Core) => handOver.current?.(core), [])
+  const open = useCallback(() => void director.launch(), [])
+  return loading ? <LoadingCore onBuilt={built} onOpen={open} /> : null
 }

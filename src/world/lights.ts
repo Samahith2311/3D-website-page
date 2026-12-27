@@ -102,7 +102,7 @@ export function updateLights(dt: number, camera: PerspectiveCamera) {
   hush = 1 - 0.72 * smooth(0, 1, director.open.t)
   lamp.intensity = 105 * mood.lamp * director.ignite * breath * hush * (1 + 1.4 * director.flare)
 
-  key.intensity = mood.key
+  key.intensity = mood.key * director.lit
   key.color.setRGB(mood.r, mood.g, mood.b)
   key.position.set(mood.kx, mood.ky, mood.kz)
   key.target.position.set(mood.tx, mood.ty, mood.tz)
@@ -115,11 +115,11 @@ export function updateLights(dt: number, camera: PerspectiveCamera) {
   cam.updateProjectionMatrix()
   key.shadow.normalBias = (2.4 * d * Math.tan(mood.cone)) / key.shadow.mapSize.x
 
-  rim.intensity = mood.rim
+  rim.intensity = mood.rim * director.lit
   rim.position.set(mood.rx, mood.ry, mood.rz).multiplyScalar(100)
 
   offset.set(1.6, 2.2, 0.6).applyQuaternion(camera.quaternion).add(camera.position)
   loupe.position.set(damp(loupe.position.x, offset.x, 14, dt), damp(loupe.position.y, offset.y, 14, dt), damp(loupe.position.z, offset.z, 14, dt))
   // The visitor holds the light closer to look inside an open planet.
-  loupe.intensity = 9 * (mood.loupe + 1.3 * smooth(0, 1, director.open.t))
+  loupe.intensity = 9 * director.lit * (mood.loupe + 1.3 * smooth(0, 1, director.open.t))
 }

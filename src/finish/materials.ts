@@ -165,14 +165,22 @@ const METAL_BRDF = /* glsl */ `
 
 const ENAMEL_PARS = /* glsl */ `
   uniform sampler2D tRock;
-  uniform float uMottle, uCrackle, uRim, uGlow;
-  uniform vec3 uRimInk;
+  uniform float uMottle, uCrackle, uRim, uGlow, uDeep, uMap;
+  uniform vec3 uRimInk, uDeepInk, uMapInk;
 `
 
 const ENAMEL_SURFACE = /* glsl */ `
   vec4 gA = wrapped(tGrime, uScale);
   float metalPart = smoothstep(.35, .65, vWear.x) * uRim;
   float crack = uCrackle > 0. ? (1. - smoothstep(.0, .09, wrapped(tRock, uScale * 1.4).b)) * uCrackle : 0.;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uDeepInk, vWear.y * uDeep);
+  if (uMap > 0.) {
+    // A painted globe: second enamel for the land, and a wire along the coast that keeps the two apart.
+    float land = wrapped(tGrime, uMap).a + (wrapped(tGrime, uMap * 3.1).a - .5) * .22;
+    float wire = fwidth(land) + .006;
+    diffuseColor.rgb = mix(diffuseColor.rgb, uMapInk, smoothstep(-wire * .5, wire * .5, land - .54));
+    metalPart = max(metalPart, 1. - smoothstep(wire * .6, wire * 1.5, abs(land - .54)));
+  }
   diffuseColor.rgb *= 1. + (gA.r - .5) * uMottle;
   diffuseColor.rgb *= 1. - crack * .55 - smoothstep(.7, 1., gA.g) * .08;
   diffuseColor.rgb = mix(diffuseColor.rgb, uRimInk, metalPart);
@@ -257,6 +265,11 @@ export interface EnamelSpec {
   /** 1 leaves chamfers and side walls as bare metal, the way champlevé enamel sits in brass. */
   rim?: number
   rimInk?: ColorRepresentation
+  /** Second colour, laid where the casting marks depth. */
+  deep?: ColorRepresentation
+  /** Paints a map in a third colour. The number sets the size of the land. */
+  map?: number
+  mapInk?: ColorRepresentation
   /** Self light, so letters stay readable in the dark. */
   glow?: number
   clearcoat?: number
@@ -283,6 +296,10 @@ export function enamel(spec: EnamelSpec = {}): MeshPhysicalMaterial {
     uRim: { value: spec.rim ?? 1 },
     uRimInk: { value: new Color(spec.rimInk ?? HEX.brass) },
     uGlow: { value: spec.glow ?? 0 },
+    uDeep: { value: spec.deep === undefined ? 0 : 1 },
+    uDeepInk: { value: new Color(spec.deep ?? HEX.ivory) },
+    uMap: { value: spec.map ?? 0 },
+    uMapInk: { value: new Color(spec.mapInk ?? HEX.verdigris) },
     uTurn: { value: 1 },
   }
   m.userData.uniforms = uniforms

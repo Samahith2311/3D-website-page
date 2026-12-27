@@ -73,7 +73,7 @@ export const COPY = {
   stopped: 'It stopped long ago. It turns only while you scroll.',
   cathedral: {
     name: 'Gear Cathedral',
-    line: 'Every arch is two wheels in mesh. The first pair counts 72 teeth against 60.',
+    line: 'Every arch is two wheels in mesh. The first pair counts 60 teeth against 72.',
     mirror: 'The maker hung a mirror outside, so that lamplight could reach the lowest wheels.',
   },
   heart: {

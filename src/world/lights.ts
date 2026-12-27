@@ -69,6 +69,26 @@ export function filterKey(gl: WebGLRenderer, scene: Scene, active: boolean) {
   tinted = active
 }
 
+const own = { intensity: 0, at: new Vector3() }
+
+/**
+ * While the interface is drawn, the loupe hangs above the lens, so instruments catch the same light in every chapter.
+ * The other lights stay as they are.
+ */
+export function lightInstruments(camera: PerspectiveCamera, on: boolean) {
+  const { loupe } = lights
+  if (on) {
+    own.intensity = loupe.intensity
+    own.at.copy(loupe.position)
+    loupe.position.set(-2, 9, 3).applyMatrix4(camera.matrixWorld)
+    loupe.intensity = 80
+  } else {
+    loupe.intensity = own.intensity
+    loupe.position.copy(own.at)
+  }
+  loupe.updateMatrixWorld()
+}
+
 const offset = new Vector3()
 /** How much of the lamp is left while a planet is open. */
 export let hush = 1

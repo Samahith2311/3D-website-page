@@ -157,11 +157,14 @@ export class FinishEffect extends Effect {
 export class HudPass extends Pass {
   private readonly world: Scene
   private readonly eye: Camera
+  private readonly light: (on: boolean) => void
 
-  constructor(scene: Scene, camera: Camera) {
+  /** `light` is called with true before the interface is drawn, and with false after it. */
+  constructor(scene: Scene, camera: Camera, light: (on: boolean) => void) {
     super('HudPass')
     this.world = scene
     this.eye = camera
+    this.light = light
     this.needsSwap = false
   }
 
@@ -171,9 +174,11 @@ export class HudPass extends Pass {
     const auto = this.world.matrixWorldAutoUpdate
     this.eye.layers.set(HUD_LAYER)
     this.world.matrixWorldAutoUpdate = false
+    this.light(true)
     gl.setRenderTarget(this.renderToScreen ? null : input)
     gl.clearDepth()
     gl.render(this.world, this.eye)
+    this.light(false)
     this.eye.layers.mask = mask
     this.world.fog = fog
     this.world.matrixWorldAutoUpdate = auto

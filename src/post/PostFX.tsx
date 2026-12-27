@@ -7,7 +7,7 @@ import { mood } from '../core/moods'
 import { director } from '../core/director'
 import { POSE } from '../core/stations'
 import { useOrrery, type Tier } from '../core/store'
-import { filterKey, hush, lights } from '../world/lights'
+import { filterKey, hush, lightInstruments, lights } from '../world/lights'
 import { FinishEffect, HazeEffect, HudPass } from './effects'
 
 interface TierSpec {
@@ -57,7 +57,7 @@ export function PostFX() {
     const finish = new FinishEffect()
     const hazePass = new EffectPass(camera, haze)
     const focusPass = new EffectPass(camera, focus)
-    const hudPass = new HudPass(scene, camera)
+    const hudPass = new HudPass(scene, camera, (on) => lightInstruments(camera, on))
     const finishPass = new EffectPass(camera, bloom, finish)
     const smaaPass = new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }))
     composer.autoRenderToScreen = false

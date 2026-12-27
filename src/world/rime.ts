@@ -22,7 +22,7 @@ import { SEEN } from '../finish/seen'
 import { sheets } from '../finish/textures'
 import { meshed, pinion, pitch, wheel } from '../forge/gears'
 import { bridge, circle, slab } from '../forge/outline'
-import { plate, put, sweep, turn, weld } from '../forge/solid'
+import { plate, put, radial, sweep, turn, weld } from '../forge/solid'
 import type { Chapter, Plan } from './chapter'
 import { fit } from './fit'
 import { place } from './layout'
@@ -142,7 +142,7 @@ const steps: (() => void)[] = [
       turn([[0, -0.06], [0.09, -0.06], [0.09, 0.05], [0.045, 0.07], [0.045, 0.2], [0, 0.2]], { segments: 20, chamfer: 0.01 }),
       ...Array.from({ length: 14 }, (_, i) => {
         const a = (i / 14) * TAU + 0.22
-        return put(turn([[0, 0], [0.018, 0], [0.018, 0.03], [0.033, 0.03], [0.033, 0.085], [0, 0.085]], { segments: 10, chamfer: 0.005 }), { p: [Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0], r: [0, Math.PI / 2, a] })
+        return turn([[0, 0], [0.018, 0], [0.018, 0.03], [0.033, 0.03], [0.033, 0.085], [0, 0.085]], { segments: 10, chamfer: 0.005 }).applyMatrix4(radial(a, 0.46))
       }),
     ])
     const turns = 7

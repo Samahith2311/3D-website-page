@@ -391,6 +391,14 @@ export function matrix(pose: Pose, target = new Matrix4()): Matrix4 {
   return target.compose(P, Q, K)
 }
 
+/** Stands a casting on its end at radius `r`, pointing outward from the Z axis at angle `a`. */
+export function radial(a: number, r: number, z = 0): Matrix4 {
+  return new Matrix4()
+    .makeRotationZ(a)
+    .multiply(new Matrix4().makeTranslation(r, 0, z))
+    .multiply(new Matrix4().makeRotationY(Math.PI / 2))
+}
+
 /** Moves a casting. Changes the geometry in place and returns it. */
 export function put(g: BufferGeometry, pose: Pose): BufferGeometry {
   return g.applyMatrix4(matrix(pose, M))

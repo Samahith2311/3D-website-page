@@ -104,7 +104,7 @@ export function labels() {
         group.add(name.mesh, note.mesh)
         return { name, note }
       }
-      const shade = veil(0.8)
+      const shade = veil(0.66)
       const rods: [Mesh, Mesh] = [new Mesh(rod, brass), new Mesh(rod, brass)]
       const bead = new Mesh(ball, ivory)
       group.add(shade.mesh, bead, ...rods)
@@ -189,7 +189,7 @@ export function labels() {
 
           hang(l.shade.mesh.position, x + (left ? -wide / 2 : wide / 2), y + high / 2)
           l.shade.mesh.position.z -= 0.1
-          l.shade.mesh.scale.set((wide / 2 + 70) * u, (high / 2 + 56) * u, 1)
+          l.shade.mesh.scale.set((wide / 2 + 96) * u, (high / 2 + 78) * u, 1)
           l.shade.raise(turn)
 
           project(l.anchor, at)

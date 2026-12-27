@@ -56,10 +56,15 @@ export function beside(p: Place, distance: number, swing: number, lift: number):
     .add(new Vector3(0, distance * Math.sin(lift * RAD), 0))
 }
 
-/** First view of the machine, and the line the visitor approaches along. */
+/** First view of the machine. */
 export const FRONT = new Vector3(0, 26, 158)
 export const FRONT_LOOK = new Vector3(0, -5, 0)
-export const APPROACH = FRONT.clone().sub(FRONT_LOOK).normalize()
 
-/** The loading core sits on that line, between the visitor and the machine. */
-export const CORE = FRONT.clone().addScaledVector(APPROACH, 29)
+/**
+ * The loading core hangs low and to the left of that view, with its bore pointing at the lamp.
+ * The flight out of it swings around the machine to the front, the same way the scroll then carries on.
+ */
+export const CORE_TURN = -62 * RAD
+export const CORE = outward(-62).multiplyScalar(180).setY(-12)
+/** From the lamp through the bore to the waiting visitor. */
+export const APPROACH = CORE.clone().normalize()

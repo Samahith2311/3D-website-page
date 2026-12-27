@@ -52,7 +52,7 @@ function build() {
 
   const root = new Group()
   root.position.copy(CORE)
-  root.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), APPROACH)
+  root.lookAt(CORE.clone().add(APPROACH))
 
   const add = (g: BufferGeometry, m: Mesh['material'], parent: Group = root) => {
     const mesh = new Mesh(g, m)
@@ -389,7 +389,7 @@ export function LoadingCore({ onBuilt, onOpen }: { onBuilt: (core: Core) => void
         .to(state, { iris: 1, duration: 1.3 * quick, ease: 'power2.inOut', onStart: () => sound.clunk(1) }, 0.8 * quick)
         .add(onOpen, 0.7 * quick)
     }
-    if (phase === 'live' || (phase === 'unlocking' && director.s > -0.35)) {
+    if (phase === 'live' || (phase === 'unlocking' && director.s > -0.9)) {
       core.root.visible = false
       setGone(true)
     }

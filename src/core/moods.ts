@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three'
-import { along, APPROACH, centre, CORE, HEART_TURN, MIRROR, outward, place } from '../world/layout'
+import { along, APPROACH, centre, CORE, CORE_TURN, HEART_TURN, MIRROR, outward, place } from '../world/layout'
 import { END_S, HEART_S, LOAD_START } from './stations'
 
 /**
@@ -46,8 +46,9 @@ const at = (p: Vector3, t: Vector3, c: Color) => ({ kx: p.x, ky: p.y, kz: p.z, t
 const from = (v: Vector3) => ({ rx: v.x, ry: v.y, rz: v.z })
 const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
-const side = new Vector3().crossVectors(APPROACH, v3(0, 1, 0)).normalize()
-const coreKey = CORE.clone().addScaledVector(APPROACH, 9).addScaledVector(side, 7).add(v3(0, 9, 0))
+const left = new Vector3().crossVectors(APPROACH, v3(0, 1, 0)).normalize()
+const coreKey = CORE.clone().addScaledVector(APPROACH, 9).addScaledVector(left, 7).add(v3(0, 9, 0))
+const coreRim = v3(0, 0.5, 0).addScaledVector(left, 0.6).sub(APPROACH)
 
 interface State {
   /** Held between these scroll positions. */
@@ -83,11 +84,11 @@ const cathedral: Mood = { ...base, lamp: 0.8, key: 6, ...at(MIRROR, v3(12, -46, 
 
 const STATES: readonly State[] = [
   {
-    hold: [LOAD_START, -1.9],
-    v: { ...base, key: 5.2, ...at(coreKey, CORE, PALE), cone: 0.42, rim: 1.6, ...from(v3(-0.6, 0.5, -1)), loupe: 0.8, env: 1.7, turn: 0.4, fog: 0.0024, haze: 0.8, gain: 1 },
+    hold: [LOAD_START, -1.72],
+    v: { ...base, key: 5.2, ...at(coreKey, CORE, PALE), cone: 0.42, rim: 1.6, ...from(coreRim), loupe: 0.8, env: 1.7, turn: 0.4 + CORE_TURN, fog: 0.0024, haze: 0.8, gain: 1 },
   },
   {
-    hold: [-0.7, 1.5],
+    hold: [-1.1, 1.5],
     v: { ...base, lamp: 1.25, key: 2.6, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 1, ...from(v3(0.9, 0.35, -1)), env: 0.85, turn: 0.2, loupe: 0, haze: 1.1 },
   },
   {

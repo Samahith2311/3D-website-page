@@ -43,6 +43,7 @@ function key(s: number, k: Shot): TrackKey {
 }
 
 const onLine = (d: number) => CORE.clone().addScaledVector(APPROACH, d)
+const right = v3(0, 1, 0).cross(APPROACH).normalize()
 const heart = (x: number, y: number, z: number) => v3(x, y, z).applyAxisAngle(v3(0, 1, 0), HEART_TURN)
 
 interface Visit {
@@ -86,9 +87,12 @@ export const HEART_S = 17.1
 export const END_S = 20.6
 
 export const path = new Track([
-  key(LOAD_START, { p: onLine(12.2).add(v3(-9.6, -2.6, 0)), l: CORE, fov: 36, sharp: 5, blur: 1.6 }),
+  key(LOAD_START, { p: onLine(12.2).addScaledVector(right, -9.6).add(v3(0, -2.6, 0)), l: CORE, fov: 36, sharp: 5, blur: 1.6 }),
   key(LOAD_END, { p: onLine(11.6), l: CORE.clone().add(v3(0, -0.25, 0)), fov: 38, sharp: 5, blur: 1.6, flow: 0.3 }),
-  key(-1.25, { p: onLine(0), l: onLine(-22), fov: 46, focus: 60, sharp: 60, blur: 1.4 }),
+  // Slowly down the bore, exactly on its axis, then one swing around the machine to the front.
+  key(-1.75, { p: onLine(1.9), l: onLine(-40), fov: 44, focus: 50, sharp: 60, blur: 1.4 }),
+  key(-1.35, { p: onLine(-3.2), l: v3(0, 0, 0), fov: 48, sharp: 130, blur: 0.8, flow: 0.12 }),
+  key(-0.6, { p: outward(-30).multiplyScalar(150).setY(2), l: v3(0, 1, 0), fov: 48, sharp: 130, blur: 0.6 }),
   key(0, { p: FRONT, l: FRONT_LOOK, fov: 45, wide: [-0.12, -0.07], tall: [0, 0.16], sharp: 130, blur: 0.6, flow: 0.2 }),
 
   // Arrival: one sweep over the right shoulder, down to the open side of the base.

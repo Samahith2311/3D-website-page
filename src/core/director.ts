@@ -11,6 +11,9 @@ import { sound } from '../sound/engine'
 gsap.registerPlugin(ScrollTrigger)
 ScrollTrigger.config({ ignoreMobileResize: true })
 
+/** Events that mean the visitor wants to move by hand. */
+const HANDS = ['wheel', 'touchstart', 'keydown'] as const
+
 /**
  * Turns scroll into one number, `s`, and plays everything from it.
  *
@@ -57,6 +60,8 @@ class Director {
 
   readonly master = gsap.timeline({ paused: true, defaults: { ease: 'none' } })
   private target = 0
+  /** Where the camera was last frame. The flight and the dips move `s` between frames. */
+  private last = LOAD_START
   private flying = true
   private readonly spring = new Spring(LOAD_START, 5.4)
   private track: HTMLElement | null = null
@@ -113,10 +118,10 @@ class Director {
     }
     window.addEventListener('resize', resize)
     const interrupt = () => this.drop()
-    for (const e of ['wheel', 'touchstart', 'keydown'] as const) window.addEventListener(e, interrupt, { passive: true })
+    for (const e of HANDS) window.addEventListener(e, interrupt, { passive: true })
     return () => {
       window.removeEventListener('resize', resize)
-      for (const e of ['wheel', 'touchstart', 'keydown'] as const) window.removeEventListener(e, interrupt)
+      for (const e of HANDS) window.removeEventListener(e, interrupt)
       this.trigger?.kill()
       this.trigger = null
       this.track = null
@@ -146,30 +151,41 @@ class Director {
     const reduced = get().reduced
     return new Promise((done) => {
       const land = () => {
+        if (!this.flying) return
         this.flying = false
+        for (const e of HANDS) window.removeEventListener(e, early)
         set({ phase: 'live' })
         this.measure()
         this.place(stop(begin).s)
-        if (begin !== 'arrival' || reduced) this.spring.snap(this.target)
+        // The spring takes over exactly where the flight is, at the speed it has.
+        this.spring.snap(this.s)
+        this.spring.v = clamp(this.speed, -3, 3)
         done()
       }
+      let flight: gsap.core.Timeline | null = null
+      /** Nobody has to sit through the end of the flight: the first scroll or key takes over. */
+      const early = () => {
+        if (!flight || this.s < -0.8) return
+        flight.kill()
+        gsap.to(this, { ignite: 1, duration: 0.8, ease: 'power1.out' })
+        land()
+      }
+      for (const e of HANDS) window.addEventListener(e, early, { passive: true })
       if (reduced || begin !== 'arrival') {
         gsap
           .timeline({ onComplete: land })
           .to(this, { ignite: 1, duration: 0.9, ease: 'power1.inOut' })
           .to(this, { dip: 1, duration: 0.45, ease: 'power1.in' }, '-=0.1')
           .add(() => {
-            this.s = stop(begin).s
-            this.rest = this.s
-            this.spring.snap(this.s)
+            this.s = this.rest = this.last = stop(begin).s
           })
           .to(this, { dip: 0, duration: 0.7, ease: 'power1.out' })
         return
       }
-      gsap
+      flight = gsap
         .timeline({ onComplete: land })
-        .to(this, { ignite: 1, duration: 2.6, ease: 'power2.inOut' }, 0)
-        .fromTo(this, { s: LOAD_END }, { s: 0, duration: 6.4, ease: 'power2.inOut', immediateRender: false }, 0.5)
+        .to(this, { ignite: 1, duration: 2.4, ease: 'power2.inOut' }, 0)
+        .fromTo(this, { s: LOAD_END }, { s: 0, duration: 6.6, ease: 'sine.inOut', immediateRender: false }, 0.1)
     })
   }
 
@@ -178,7 +194,7 @@ class Director {
     this.drop()
     this.place(s)
     this.spring.snap(s)
-    this.s = this.rest = s
+    this.s = this.rest = this.last = s
   }
 
   /** Moves to a chapter without travelling through the machine. The caller hides the change. */
@@ -292,13 +308,13 @@ class Director {
     this.height = height
     this.camera = camera
 
-    const before = this.s
     if (phase === 'loading') this.s = damp(this.s, mix(LOAD_START, LOAD_END, get().progress), 1.6, dt)
     else if (!this.flying) {
       if (reduced) this.settle()
       else this.s = this.spring.step(this.target, dt)
     }
-    this.speed = dt > 0 ? (this.s - before) / dt : 0
+    this.speed = dt > 0 ? (this.s - this.last) / dt : 0
+    this.last = this.s
     this.master.time(this.time(clamp(this.s, LOAD_START, END_S)), false)
 
     // The wheelwork is heavy: scrolling pushes it, friction stops it.

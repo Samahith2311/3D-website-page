@@ -141,7 +141,7 @@ The camera is a function of `s` only: a smooth Hermite path through the keys in 
 - The twelve wheels are the twelve loading jobs: small letters, ageing the brass, rock and ice, titles, drawings, frame, great wheels, planets, balance, fitting, shader compilation, light. A wheel seats at its hour position when its job has really finished.
 - The counter shows finished work divided by all work, weighted by how long each job takes. The drums have mass, so they trail the true value slightly and never lead it.
 - The core itself is built first, in under a second. Everything else is built behind it, in slices that leave room for frames.
-- At 100 the bolts draw back, the door with the drums swings aside, and the lamp can be seen far away in the middle of the bore. The camera goes through and makes one long swing around the machine to the front.
+- At 100 the bolts draw back, the door with the drums swings aside, and the lamp can be seen far away in the middle of the bore. The camera goes through and makes one long swing around the machine to the front. Scrolling during the flight makes it faster.
 
 ### 1. Arrival, `s` 0 to 2.35
 
@@ -280,7 +280,7 @@ How the big costs are kept down: light beams are marched at half size with nine 
 
 - `tools/shoot.mjs` drives the installed Chrome, stops at fixed scroll positions, saves screenshots and fails on any console error. Each chapter was built against its pictures.
 - `tools/probe.mjs` measures loading and frame time through the whole path and prints the slowest places.
-- `tools/check.mjs` plays through the production build nine times: mouse, keyboard, touch, reduced motion, an impatient visitor, a resized window, no WebGL, refused WebGL and no graphics card. All 62 checks pass.
+- `tools/check.mjs` plays through the production build nine times: mouse, keyboard, touch, reduced motion, an impatient visitor, a resized window, no WebGL, refused WebGL and no graphics card. All 63 checks pass.
 
 ## 9. Critique passes
 

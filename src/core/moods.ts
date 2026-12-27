@@ -96,7 +96,7 @@ const STATES: readonly State[] = [
   },
   {
     hold: [2.15, 2.35],
-    v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.62, turn: 1.2, loupe: 0.4, haze: 0.34, shaft: 0.1 },
+    v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.62, turn: 1.2, loupe: 0.4, haze: 0.5, shaft: 0.015 },
   },
   {
     // Beams reach out between the wheels before the visitor is inside.

@@ -8,6 +8,8 @@ import { Iris } from '../forge/iris'
 import { turn } from '../forge/solid'
 import { hang, onHud, page, perPixel } from './lens'
 import { polish, turnStudio } from './studio'
+import { COPY } from '../page/copy'
+import { lettering } from './lettering'
 
 /**
  * What stays closest to the lens: the cursor, the ring that shows keyboard focus, and the iris that closes between
@@ -176,6 +178,32 @@ function cursor() {
   }
 }
 
+/** While the camera flies out of the loading core, a line at the foot of the picture says how to skip it. */
+function skipHint() {
+  const root = new Group()
+  const words = { mouse: lettering({ text: COPY.skip.mouse, face: 'router', wrap: Infinity }), touch: lettering({ text: COPY.skip.touch, face: 'router', wrap: Infinity }) }
+  root.add(words.mouse.mesh, words.touch.mesh)
+  onHud(root)
+  let shown = 0
+  return {
+    root,
+    update(dt: number) {
+      const { phase, pointing, reduced } = get()
+      shown = damp(shown, phase === 'unlocking' && !reduced ? 1 : 0, 6, dt)
+      root.visible = shown > 0.01
+      if (!root.visible) return
+      const mine = words[pointing]
+      const em = Math.min(17, (page.width * 0.9) / mine.width)
+      hang(root.position, (page.width - mine.width * em) / 2, Math.min(page.height, window.innerHeight) - 34, NEAR)
+      root.scale.setScalar(em * perPixel(NEAR))
+      for (const l of [words.mouse, words.touch]) {
+        l.mesh.visible = l === mine
+        l.turn.value = shown
+      }
+    },
+  }
+}
+
 /** Nine steel blades that close over the lens. */
 function shutter() {
   const D = 1.2
@@ -205,7 +233,8 @@ export function front() {
   const bead = cursor()
   const ring = focusRing()
   const blades = shutter()
-  root.add(bead.root, bead.frame, ring.mesh, blades.mesh)
+  const hint = skipHint()
+  root.add(bead.root, bead.frame, ring.mesh, blades.mesh, hint.root)
   return {
     root,
     update(dt: number, time: number) {
@@ -213,6 +242,7 @@ export function front() {
       root.matrix.copy(director.camera.matrixWorld)
       root.matrixWorldNeedsUpdate = true
       blades.update()
+      hint.update(dt)
       ring.update(dt)
       bead.update(dt, time)
     },

@@ -157,6 +157,17 @@ body {
   border-block: 1px solid var(--brass);
 }
 
+.reader a {
+  color: inherit;
+  text-decoration-color: var(--brass);
+  text-underline-offset: 0.2em;
+}
+
+.reader a:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 0.2em;
+}
+
 .reader dl {
   margin: 1.25rem 0 0;
 }

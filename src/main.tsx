@@ -8,7 +8,7 @@ const asked = new URLSearchParams(location.search)
 async function open() {
   if (!('WebGL2RenderingContext' in window) || asked.has('nowebgl')) {
     const { Reader } = await import('./page/Reader')
-    root.render(<Reader />)
+    root.render(<Reader why="missing" />)
     return
   }
   // The first typeface is needed as soon as the code arrives, so both travel at the same time.

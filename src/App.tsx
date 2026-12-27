@@ -1,6 +1,6 @@
 import { Canvas } from '@react-three/fiber'
-import { Component, lazy, Suspense, type ReactNode } from 'react'
-import { firstTier, PIXELS } from './core/quality'
+import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { firstTier, hasNoCard, PIXELS } from './core/quality'
 import { set, useOrrery } from './core/store'
 import { Page } from './page/Page'
 import { PostFX } from './post/PostFX'
@@ -19,7 +19,7 @@ class OrRead extends Component<{ children: ReactNode }> {
     if (!this.state.failed) return this.props.children
     return (
       <Suspense fallback={null}>
-        <Reader />
+        <Reader why="missing" />
       </Suspense>
     )
   }
@@ -28,6 +28,13 @@ class OrRead extends Component<{ children: ReactNode }> {
 export default function App() {
   const tier = useOrrery((s) => s.tier)
   const dpr = Math.min(window.devicePixelRatio, PIXELS[tier])
+  const [slow, setSlow] = useState(false)
+  if (slow)
+    return (
+      <Suspense fallback={null}>
+        <Reader why="slow" />
+      </Suspense>
+    )
   return (
     <OrRead>
       <div className="stage" aria-hidden="true">
@@ -38,6 +45,7 @@ export default function App() {
           camera={{ fov: 42, near: 0.1, far: 900, position: [0, 26, 190] }}
           gl={{ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
+            if (hasNoCard(gl.getContext())) return setSlow(true)
             gl.setClearColor(0x000000, 1)
             set({ tier: firstTier(gl.getContext()) })
             // A restarted graphics driver has lost every baked sheet. The address holds the chapter, so nothing else is.

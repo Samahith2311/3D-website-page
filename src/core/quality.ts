@@ -8,12 +8,20 @@ export const DENSITY: Record<Tier, number> = { 3: 1, 2: 0.7, 1: 0.45, 0: 0.25 }
 const asked = new URLSearchParams(location.search).get('tier')
 const pinned = asked !== null && /^[0-3]$/.test(asked)
 
-/** A first guess from the graphics card's name. The monitor below corrects it. */
-export function firstTier(gl: WebGLRenderingContext | WebGL2RenderingContext): Tier {
-  if (pinned) return Number(asked) as Tier
+type Context = WebGLRenderingContext | WebGL2RenderingContext
+
+function cardName(gl: Context) {
   const info = gl.getExtension('WEBGL_debug_renderer_info')
-  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
-  if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 0
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+}
+
+/** True when the processor would have to draw everything. That gives a few frames per second. */
+export const hasNoCard = (gl: Context) => !pinned && /swiftshader|llvmpipe|software|basic render/i.test(cardName(gl))
+
+/** A first guess from the graphics card's name. The monitor below corrects it. */
+export function firstTier(gl: Context): Tier {
+  if (pinned) return Number(asked) as Tier
+  const name = cardName(gl)
   if (matchMedia('(pointer: coarse)').matches) return navigator.hardwareConcurrency >= 8 ? 1 : 0
   if (/rtx|radeon rx [6-9]|apple m\d|arc\(?t?m?\)? [ab]\d/i.test(name)) return 3
   if (/nvidia|geforce|quadro|radeon|apple/i.test(name)) return 2

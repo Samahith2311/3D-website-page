@@ -334,6 +334,19 @@ visit('refused', {}, '', async (page, ok, live, problems) => {
   problems.length = 0
 })
 
+visit('no card', {}, '', async (page, ok, live, problems) => {
+  await page.addInitScript(() => {
+    const ask = WebGL2RenderingContext.prototype.getParameter
+    WebGL2RenderingContext.prototype.getParameter = function (name) {
+      return name === 0x9246 ? 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)' : ask.call(this, name)
+    }
+  })
+  await page.goto(`${base}/`)
+  await page.waitForSelector('.reader', { timeout: 8000 })
+  ok('without a graphics card the page says why', (await page.getByRole('alert').innerText()).includes('without a graphics card'))
+  ok('and offers the slow machine', (await page.getByRole('link', { name: 'open the slow machine' }).getAttribute('href')) === '?tier=0')
+})
+
 // Three at a time: enough to be quick, few enough to keep the frame rate honest.
 const queue = visits.filter((v) => !only || only.includes(v.name))
 await Promise.all(

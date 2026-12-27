@@ -217,10 +217,13 @@ const planetSpec = (id: PlanetId): CaptionSpec => {
   return {
     at: (a + b) / 2,
     from: a + 0.02,
-    to: b - 0.14,
+    // Gone before the next planet stands behind the words.
+    to: b - 0.3,
     wide: [0.06, 0.33],
     tall: [0.06, 0.62],
     far: place(id).radius * 5.2,
+    // At the last planet the visitor turns toward the words, which would push them off the page.
+    follow: id === 'remnant' ? 0.75 : 0.45,
     shade: [0.62, 0.62],
     build(root) {
       const p = plaque(`open:${id}`, ['Open'])
@@ -350,14 +353,14 @@ const specs = () => {
       ],
     },
     {
-      at: 6.2,
-      from: 5.96,
-      to: 6.56,
-      wide: [0.58, 0.44],
-      tall: [0.06, 0.7],
-      far: 16,
-      follow: 0.7,
-      shade: [0.4, 0.5],
+      at: 6.85,
+      from: 6.6,
+      to: 6.94,
+      wide: [0.06, 0.17],
+      tall: [0.06, 0.72],
+      far: 40,
+      follow: 0.9,
+      shade: [0.3, 0.6],
       build: (root) => [text(root, lettering({ text: COPY.cathedral.mirror, ...BODY }), 'body', 0)],
     },
     ...PLACES.map((p) => planetSpec(p.id)),

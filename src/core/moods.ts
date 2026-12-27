@@ -83,7 +83,7 @@ const base: Mood = {
   gain: 1,
 }
 
-const cathedral: Mood = { ...base, lamp: 0.8, key: 6, ...at(MIRROR, v3(12, -46, 0), LAMP), cone: 0.42, rim: 0.5, ...from(v3(0.8, 0.7, 0.5)), env: 0.66, turn: 1.9, loupe: 3.2, fog: 0.006, haze: 0.2, shaft: 0.32 }
+const cathedral: Mood = { ...base, lamp: 0.8, key: 6, ...at(MIRROR, v3(12, -46, 0), LAMP), cone: 0.42, rim: 0.5, ...from(v3(0.8, 0.7, 0.5)), env: 0.66, turn: 1.9, loupe: 3.2, fog: 0.006, haze: 0.2, shaft: 0.24 }
 
 const STATES: readonly State[] = [
   {
@@ -99,6 +99,11 @@ const STATES: readonly State[] = [
     v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.62, turn: 1.2, loupe: 0.4, haze: 0.34, shaft: 0.1 },
   },
   {
+    // Beams reach out between the wheels before the visitor is inside.
+    hold: [2.62, 2.7],
+    v: { ...cathedral, key: 5, rim: 0.9, env: 0.8, loupe: 2, fog: 0.004, haze: 0.3, shaft: 0.26 },
+  },
+  {
     hold: [3.0, 4.4],
     v: cathedral,
   },
@@ -108,8 +113,14 @@ const STATES: readonly State[] = [
     v: { ...cathedral, key: 4.5, env: 0.66, shaft: 0.1, loupe: 2.4 },
   },
   {
-    hold: [6.3, 6.9],
-    v: { ...base, key: 1.4, ...at(v3(-100, 40, 70), v3(-10, -10, 0), WARM), cone: 0.5, rim: 0.7, ...from(v3(-0.4, 0.3, -1)), env: 0.5, turn: 2.6, loupe: 0.6 },
+    // In front of the mirror the air clears, or nothing could be seen in it.
+    hold: [6.05, 6.25],
+    v: { ...cathedral, lamp: 1.2, key: 4.5, rim: 0.7, ...from(v3(-0.4, 0.4, 0.6)), env: 0.6, turn: 2.4, loupe: 0.8, fog: 0.0018, haze: 0.8, shaft: 0.015 },
+  },
+  {
+    // From outside, with the whole face of the mirror throwing light at the window.
+    hold: [6.55, 6.95],
+    v: { ...cathedral, lamp: 1.3, key: 6, rim: 1.1, ...from(v3(-0.5, 0.5, 0.9)), env: 0.75, turn: 2.6, loupe: 0.6, fog: 0.0018, haze: 0.9, shaft: 0.3, mouth: 8.8 },
   },
   {
     hold: [7.5, 8.35],

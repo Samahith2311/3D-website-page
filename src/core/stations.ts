@@ -63,7 +63,7 @@ const VISITS: Record<PlanetId, Visit> = {
   rime: { s: 9.3, distance: 13.4, arrive: [34, 9], leave: [58, 13], fov: 38 },
   fathom: { s: 10.9, distance: 16.6, arrive: [-18, 15], leave: [-42, 9], fov: 38 },
   carillon: { s: 12.5, distance: 21, arrive: [-14, 17], leave: [-40, 11], fov: 37 },
-  remnant: { s: 14.1, distance: 17.6, arrive: [-30, 9], leave: [-54, 14], fov: 38 },
+  remnant: { s: 14.1, distance: 17.6, arrive: [-36, 9], leave: [-12, 13], fov: 38 },
 }
 const STAY = 0.5
 
@@ -106,10 +106,11 @@ export const path = new Track([
   key(5.1, { p: v3(3, -41, 0.5), l: v3(-20, -38.6, 0), fov: 54, wide: [0.2, 0], tall: [0, 0.2], focus: 24, sharp: 20, blur: 1.8, flow: 0.4 }),
   key(5.8, { p: v3(-19.4, -39, 0), l: v3(-44, -34.5, -2), fov: 52, sharp: 24, blur: 1.6 }),
 
-  // Out past the mirror and up, in a wide turn that keeps the mirror in sight until the rings appear.
-  key(6.3, { p: v3(-36, -33, 9), l: v3(-56, -29, -13), fov: 50, wide: [0.24, 0], tall: [0.8, 0.3], focus: 26, sharp: 30, blur: 1.2 }),
-  key(6.75, { p: v3(-43, -19, 15), l: v3(-45, -12, -15), fov: 48, focus: 30, sharp: 40, blur: 1.2 }),
-  key(7.15, { p: v3(-36, -3.5, 14), l: v3(-20, -2, -14), fov: 43, sharp: 26, blur: 1.6 }),
+  // Around the mirror to the outside, for one look at the whole way of the light: lamp, mirror, window. Then in, over the mirror.
+  key(6.2, { p: v3(-37, -33, 11), l: v3(-57, -29.5, -8), fov: 50, wide: [0.24, 0], tall: [0.8, 0.3], focus: 26, sharp: 30, blur: 1.2, flow: 0.8 }),
+  key(6.5, { p: v3(-63, -27, 33), l: v3(-60, -27.5, 0), fov: 50, focus: 36, sharp: 60, blur: 1 }),
+  key(6.85, { p: v3(-95, -12, 27), l: v3(-37, -21, -2), fov: 48, tall: [0, 0.22], focus: 70, sharp: 110, blur: 0.7, flow: 0.5 }),
+  key(7.3, { p: v3(-52, -6, 15.5), l: v3(-18, -2.5, -5), fov: 43, sharp: 34, blur: 1.3 }),
 
   ...visit('cinder'),
   ...visit('rime'),
@@ -117,7 +118,8 @@ export const path = new Track([
   ...visit('carillon'),
   ...visit('remnant'),
 
-  // Back to the centre, and inside the lamp.
+  // Back to the centre, turning toward the lamp all the way, and inside it.
+  key(15.15, { p: outward(57).multiplyScalar(37).add(v3(0, 8, 0)), l: v3(10, 1, 13), fov: 40, focus: 30, sharp: 30, blur: 1.4 }),
   key(15.7, { p: outward(38).multiplyScalar(24).add(v3(0, 4.5, 0)), l: v3(0, 0.4, 0), fov: 40, sharp: 14, blur: 1.6 }),
   key(16.45, { p: heart(0, 1.4, 11), l: v3(0, 0.2, 0), fov: 46, focus: 8, sharp: 8, blur: 1.6 }),
   key(HEART_S, { p: heart(0, 0.75, 4.75), l: heart(0, -0.25, 0), fov: 56, wide: [0.18, 0], tall: [0, 0.06], focus: 3.8, sharp: 3.4, blur: 1.8, flow: 0.2 }),
@@ -149,7 +151,7 @@ export const STOPS: readonly Stop[] = [
 export const stop = (id: StopId) => STOPS.find((x) => x.id === id)!
 
 /** Places to stand still when motion is reduced. */
-export const RESTS: readonly number[] = [0, 1.35, 3.75, 5.1, ...STOPS.slice(2, 7).map((x) => x.s), HEART_S, END_S]
+export const RESTS: readonly number[] = [0, 1.35, 3.75, 5.1, 6.85, ...STOPS.slice(2, 7).map((x) => x.s), HEART_S, END_S]
 
 /** The chapter that owns a scroll position. */
 export function stopAt(s: number): StopId {

@@ -1,0 +1,154 @@
+import { Vector3 } from 'three'
+import { APPROACH, beside, centre, CORE, FRONT, FRONT_LOOK, HEART_TURN, outward, place } from '../world/layout'
+import { Track, type TrackKey } from './path'
+import type { PlanetId, StopId } from './store'
+
+/**
+ * The camera path. `s` is scroll, measured in screens. Negative values are the loading core and the flight out of it.
+ *
+ * Each key stores: position, look target, vertical field of view, roll, lens shift for wide and tall screens,
+ * focus distance, depth that stays sharp, and blur strength.
+ *
+ * Lens shift slides the picture without turning the camera, so a subject can sit beside its caption
+ * without changing perspective.
+ */
+export const POSE = { p: 0, l: 3, fov: 6, roll: 7, wide: 8, tall: 10, focus: 12, sharp: 13, blur: 14, size: 15 } as const
+
+type P2 = readonly [number, number]
+
+interface Shot {
+  p: Vector3
+  l: Vector3
+  fov: number
+  roll?: number
+  wide?: P2
+  tall?: P2
+  focus?: number
+  sharp?: number
+  blur?: number
+  flow?: number
+}
+
+const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z)
+
+function key(s: number, k: Shot): TrackKey {
+  const focus = k.focus ?? k.p.distanceTo(k.l)
+  const wide = k.wide ?? [0, 0]
+  const tall = k.tall ?? [0, 0]
+  return {
+    s,
+    flow: k.flow ?? 1,
+    v: [k.p.x, k.p.y, k.p.z, k.l.x, k.l.y, k.l.z, k.fov, k.roll ?? 0, wide[0], wide[1], tall[0], tall[1], focus, k.sharp ?? focus * 0.5, k.blur ?? 1],
+  }
+}
+
+const onLine = (d: number) => CORE.clone().addScaledVector(APPROACH, d)
+const heart = (x: number, y: number, z: number) => v3(x, y, z).applyAxisAngle(v3(0, 1, 0), HEART_TURN)
+
+interface Visit {
+  s: number
+  distance: number
+  /** Swing and lift on arrival and on leaving. */
+  arrive: P2
+  leave: P2
+  fov: number
+}
+
+/** How each planet is approached. Rime is seen against the lamp, because ice glass wants light behind it. */
+const VISITS: Record<PlanetId, Visit> = {
+  cinder: { s: 7.7, distance: 12.4, arrive: [32, 12], leave: [54, 8], fov: 38 },
+  rime: { s: 9.3, distance: 13.4, arrive: [34, 9], leave: [58, 13], fov: 38 },
+  fathom: { s: 10.9, distance: 16.6, arrive: [-18, 15], leave: [-42, 9], fov: 38 },
+  carillon: { s: 12.5, distance: 21, arrive: [-14, 17], leave: [-40, 11], fov: 37 },
+  remnant: { s: 14.1, distance: 17.6, arrive: [-30, 9], leave: [-54, 14], fov: 38 },
+}
+const STAY = 0.5
+
+function visit(id: PlanetId): TrackKey[] {
+  const v = VISITS[id]
+  const pl = place(id)
+  const c = centre(pl)
+  const common = { l: c, fov: v.fov, wide: [0.32, 0.02] as P2, tall: [0, 0.3] as P2, sharp: pl.radius * 2.4, blur: 2.6 }
+  return [
+    key(v.s, { ...common, p: beside(pl, v.distance, ...v.arrive), flow: 0.7 }),
+    key(v.s + STAY, { ...common, p: beside(pl, v.distance * 0.97, ...v.leave), flow: 0.7 }),
+  ]
+}
+
+export const LOAD_START = -3
+export const LOAD_END = -2.4
+export const HEART_S = 17.1
+export const END_S = 20.6
+
+export const path = new Track([
+  key(LOAD_START, { p: onLine(15), l: CORE, fov: 38, sharp: 5, blur: 1.6 }),
+  key(LOAD_END, { p: onLine(12.8), l: CORE, fov: 38, sharp: 5, blur: 1.6, flow: 0.3 }),
+  key(-1.25, { p: onLine(0), l: onLine(-22), fov: 46, focus: 60, sharp: 60, blur: 1.4 }),
+  key(0, { p: FRONT, l: FRONT_LOOK, fov: 42, tall: [0, 0.16], sharp: 130, blur: 0.6, flow: 0.2 }),
+
+  // Arrival: one sweep over the right shoulder, down to the open side of the base.
+  key(1.35, { p: v3(82, 37, 90), l: v3(6, -1, 0), fov: 44, wide: [0.2, 0], tall: [0, 0.14], sharp: 90, blur: 1, flow: 0.75 }),
+  key(2.35, { p: v3(86, -8, 27), l: v3(0, -27, 0), fov: 44, sharp: 50, blur: 1.2 }),
+
+  // Gear Cathedral.
+  key(3.05, { p: v3(47, -21, 8), l: v3(4, -32, 0), fov: 48, sharp: 26, blur: 1.4 }),
+  key(3.85, { p: v3(25, -32, 2.4), l: v3(-6, -28.5, -1.4), fov: 52, wide: [0.16, 0], tall: [0, 0.18], focus: 24, sharp: 18, blur: 1.8, flow: 0.4 }),
+  key(5.0, { p: v3(9, -37, -0.8), l: v3(-20, -34, 0), fov: 50, wide: [0.2, 0], tall: [0, 0.2], focus: 27, sharp: 20, blur: 1.8, flow: 0.4 }),
+  key(5.8, { p: v3(-19.6, -34, 0), l: v3(-44, -31, 0), fov: 52, sharp: 24, blur: 1.6 }),
+
+  // Out past the mirror and up, turning toward the planets.
+  key(6.4, { p: v3(-39, -26, 3), l: v3(-58, -13, -18), fov: 48, sharp: 30, blur: 1.4 }),
+  key(7.0, { p: v3(-39, -7, 11), l: v3(-31, -1, -20), fov: 43, sharp: 30, blur: 1.6 }),
+
+  ...visit('cinder'),
+  ...visit('rime'),
+  ...visit('fathom'),
+  ...visit('carillon'),
+  ...visit('remnant'),
+
+  // Back to the centre, and inside the lamp.
+  key(15.7, { p: outward(38).multiplyScalar(24).add(v3(0, 4.5, 0)), l: v3(0, 0.4, 0), fov: 40, sharp: 14, blur: 1.6 }),
+  key(16.45, { p: heart(0, 1.4, 11), l: v3(0, 0.2, 0), fov: 46, focus: 8, sharp: 8, blur: 1.6 }),
+  key(HEART_S, { p: heart(0, 0.75, 4.75), l: heart(0, -0.25, 0), fov: 56, tall: [0, 0.06], focus: 3.8, sharp: 3.4, blur: 1.8, flow: 0.2 }),
+
+  // Unlocked by the lever: out through the opened lamp, back to the front, and up.
+  key(18.0, { p: heart(0, 9.5, 17), l: v3(0, 3, 0), fov: 54, sharp: 24, blur: 1 }),
+  key(19.2, { p: v3(15, 34, 92), l: v3(0, 10, 0), fov: 50, sharp: 90, blur: 0.7 }),
+  key(END_S, { p: v3(0, 42, 186), l: v3(0, 31, 0), fov: 50, tall: [0, 0.06], sharp: 200, blur: 0.4, flow: 0 }),
+])
+
+export interface Stop {
+  id: StopId
+  s: number
+  /** Shown on the astrolabe and read out by screen readers. */
+  name: string
+}
+
+export const STOPS: readonly Stop[] = [
+  { id: 'arrival', s: 0, name: 'Arrival' },
+  { id: 'cathedral', s: 3.85, name: 'Gear Cathedral' },
+  { id: 'cinder', s: VISITS.cinder.s + STAY / 2, name: 'Cinder' },
+  { id: 'rime', s: VISITS.rime.s + STAY / 2, name: 'Rime' },
+  { id: 'fathom', s: VISITS.fathom.s + STAY / 2, name: 'Fathom' },
+  { id: 'carillon', s: VISITS.carillon.s + STAY / 2, name: 'Carillon' },
+  { id: 'remnant', s: VISITS.remnant.s + STAY / 2, name: 'Remnant' },
+  { id: 'heart', s: HEART_S, name: 'The Heart' },
+]
+
+export const stop = (id: StopId) => STOPS.find((x) => x.id === id)!
+
+/** Places to stand still when motion is reduced. */
+export const RESTS: readonly number[] = [0, 1.35, 3.85, 5, ...STOPS.slice(2, 7).map((x) => x.s), HEART_S, END_S]
+
+/** The chapter that owns a scroll position. */
+export function stopAt(s: number): StopId {
+  let best = STOPS[0]
+  for (const x of STOPS) {
+    const lead = x.id === 'cathedral' ? 1.2 : x.id === 'cinder' ? 1.2 : x.id === 'heart' ? 1.3 : 0.85
+    if (s >= x.s - lead) best = x
+  }
+  return best.id
+}
+
+/** Range of scroll in which a planet can be opened. */
+export const stay = (id: PlanetId): P2 => [VISITS[id].s - 0.35, VISITS[id].s + STAY + 0.35]

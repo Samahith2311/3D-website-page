@@ -7,7 +7,7 @@ import { PLANETS } from '../page/copy'
 import { anchors } from '../world/planet'
 import { hang, onHud, page, perPixel } from './lens'
 import { cutLetters, lettering, veil, type Lettering } from './lettering'
-import { cutPlaque, plaque, PLAQUE } from './plaque'
+import { cutPlaque, plaque } from './plaque'
 import { polish } from './studio'
 
 /**
@@ -171,7 +171,8 @@ export function labels() {
           } else {
             const middle = width / 2
             x = left ? middle - reach - 26 : middle + reach + 26
-            y = visible * l.place.y
+            // On a short page they close up, to stay clear of the horn and the astrolabe.
+            y = Math.min(visible * l.place.y, visible - page.bottom - (left ? 118 : 146) - high)
             railX = left ? x + 26 : x - 26
             railY = y + (use.name.cap * name) / 2
           }
@@ -204,7 +205,7 @@ export function labels() {
         })
 
         const em = mix(clamp(visible * 0.0205, 16, 23), 17, tall)
-        hang(close.root.position, width / 2 - (close.width * em) / 2, visible - page.bottom - (isTall ? 48 : 58) - (PLAQUE.tall * em) / 2 + (PLAQUE.tall * em) / 2)
+        hang(close.root.position, width / 2 - (close.width * em) / 2, visible - page.bottom - (isTall ? 48 : 58))
         close.root.scale.setScalar(em * u)
         close.update(dt, smooth(0.55, 0.9, t))
       }

@@ -41,7 +41,10 @@ interface Sizes {
 interface Piece {
   /** Space above it, in body em. */
   gap: number
+  /** Which size it is set in, and so which one shrinks when it does not fit. */
+  size: keyof Sizes
   height(z: Sizes): number
+  wide(z: Sizes): number
   place(y: number, z: Sizes): void
   update(dt: number, t: number): void
   hidden?(): boolean
@@ -58,7 +61,8 @@ interface CaptionSpec {
   /** Distance from the lens. */
   far: number
   follow?: number
-  shade?: number
+  /** Strength of the shade behind the text, on a wide and on a tall page. */
+  shade?: Spot
   build(root: Group): Piece[]
   /** 1 while the caption may be seen, for captions that depend on more than scroll. */
   gate?(): number
@@ -68,7 +72,9 @@ function text(root: Group, l: Lettering, size: keyof Sizes, gap: number, delay =
   root.add(l.mesh)
   return {
     gap,
+    size,
     height: (z) => l.height * z[size],
+    wide: (z) => l.width * z[size],
     place(y, z) {
       l.mesh.position.set(0, y, 0)
       l.mesh.scale.setScalar(z[size])
@@ -87,7 +93,9 @@ function buttons(root: Group, row: readonly Plaque[], gap: number, delay = 0.35)
   const step = PLAQUE.tall + 0.8
   return {
     gap,
+    size: 'small',
     height: (z) => (stacked() ? step * (row.length - 1) + PLAQUE.tall : PLAQUE.tall) * z.small,
+    wide: (z) => (stacked() ? Math.max(...row.map((p) => p.width)) : row.reduce((sum, p) => sum + p.width + 0.9, -0.9)) * z.small,
     place(y, z) {
       let x = 0
       row.forEach((p, i) => {
@@ -115,6 +123,7 @@ class Caption {
   private stamp = -1
   private scale = 1
   private shown = 0
+  private dark = 0
   private readonly spec: CaptionSpec
 
   constructor(spec: CaptionSpec) {
@@ -138,15 +147,15 @@ class Caption {
       body: mix(clamp(page.visible * 0.0262, 17, 30), clamp(small * 0.0455, 16.5, 22), t),
       small: mix(clamp(page.visible * 0.0205, 16, 23), 17, t),
     }
-    const margin = Math.max(page.left + 22, w * mix(wide[0], tall[0], t))
-    // A caption never runs off a narrow page.
-    const room = (w - margin - page.right - 18) / (WRAP * z.body)
-    if (room < 1 && wide[0] < 0.5) z.body *= room
+    // A caption never runs off the page. It moves inward first, and only then gets smaller.
+    const pieces = this.pieces.filter((p) => !p.hidden?.())
+    const end = w - page.right - 18
+    const margin = Math.max(page.left + 22, Math.min(w * mix(wide[0], tall[0], t), end - Math.max(...pieces.map((p) => p.wide(z)))))
+    for (const p of pieces) z[p.size] *= Math.min(1, (end - margin) / p.wide(z))
 
     let y = 0
     let first = true
-    for (const p of this.pieces) {
-      if (p.hidden?.()) continue
+    for (const p of pieces) {
       if (!first) y -= p.gap * z.body
       p.place(y, z)
       y -= p.height(z)
@@ -154,8 +163,8 @@ class Caption {
     }
     const tallness = -y
     let top = page.visible * mix(wide[1], tall[1], t)
-    // Instruments keep the bottom of the page to themselves.
-    top = Math.min(top, page.visible - page.bottom - mix(clamp(page.visible * 0.15, 100, 170), 96, t) - tallness)
+    // Instruments keep the bottom of the page to themselves. The astrolabe on the right is the taller one.
+    top = Math.min(top, page.visible - page.bottom - mix(clamp(page.visible * 0.15, margin > w / 2 ? 142 : 114, 170), 96, t) - tallness)
 
     const u = (2 * d * still.half) / h
     this.scale = u
@@ -168,6 +177,8 @@ class Caption {
     const across = Math.max(z.body * WRAP, z.name * 5)
     this.shade.mesh.position.set(across / 2 - pad * 0.2, -tallness / 2, -z.body * 1.5)
     this.shade.mesh.scale.set(across / 2 + pad, tallness / 2 + pad, 1)
+    const [a, b] = this.spec.shade ?? [0.5, 0.5]
+    this.dark = mix(a, b, t)
   }
 
   update(dt: number) {
@@ -192,7 +203,7 @@ class Caption {
     this.root.position.lerpVectors(this.home, eye, follow)
     this.root.quaternion.copy(q.copy(this.facing).slerp(camera.quaternion, follow))
     this.root.scale.setScalar(this.scale)
-    this.shade.raise((this.spec.shade ?? 0.5) * smooth(0, 0.8, this.shown))
+    this.shade.raise(this.dark * smooth(0, 0.8, this.shown))
     for (const p of this.pieces) p.update(dt, this.shown)
   }
 
@@ -210,7 +221,7 @@ const planetSpec = (id: PlanetId): CaptionSpec => {
     wide: [0.06, 0.33],
     tall: [0.06, 0.62],
     far: place(id).radius * 5.2,
-    shade: 0.62,
+    shade: [0.62, 0.62],
     build(root) {
       const p = plaque(`open:${id}`, ['Open'])
       return [
@@ -230,8 +241,10 @@ function datePlate(root: Group): Piece & { stamp(when: Date): void } {
   const HIGH = 3.6
   return {
     gap: 1.4,
+    size: 'small',
     hidden: () => !group.children.length,
     height: (z) => HIGH * z.small,
+    wide: (z) => wide * z.small,
     place(y, z) {
       group.position.set(0, y - (HIGH / 2) * z.small, 0)
       group.scale.setScalar(z.small)
@@ -276,7 +289,7 @@ const specs = () => {
       wide: [0.735, 0.58],
       tall: [0.06, 0.66],
       far: 60,
-      shade: 0.3,
+      shade: [0.3, 0.3],
       build(root) {
         const crank = crankHandle()
         const words = {
@@ -288,12 +301,14 @@ const specs = () => {
           text(root, lettering({ text: COPY.arrival, ...BODY, wrap: 13.5 }), 'body', 0),
           {
             gap: 1.8,
+            size: 'body',
             height: (z) => 3 * z.body,
+            wide: (z) => (3.5 + Math.max(words.mouse.width, words.touch.width)) * z.body,
             place(y, z) {
               crank.root.position.set(1.15 * z.body, y - 1.5 * z.body, 0)
               crank.root.scale.setScalar(z.body * 1.35)
               for (const w of [words.mouse, words.touch]) {
-                w.mesh.position.set(3.2 * z.body, y - 1.5 * z.body + (w.cap / 2) * z.body, 0)
+                w.mesh.position.set(3.5 * z.body, y - 1.5 * z.body + (w.cap / 2) * z.body, 0)
                 w.mesh.scale.setScalar(z.body)
               }
             },
@@ -318,7 +333,7 @@ const specs = () => {
       wide: [0.06, 0.4],
       tall: [0.06, 0.72],
       far: 60,
-      shade: 0.3,
+      shade: [0.3, 0.3],
       build: (root) => [text(root, lettering({ text: COPY.stopped, ...BODY }), 'body', 0)],
     },
     {
@@ -326,9 +341,9 @@ const specs = () => {
       from: 3.3,
       to: 4.3,
       wide: [0.06, 0.34],
-      tall: [0.06, 0.62],
+      tall: [0.06, 0.7],
       far: 22,
-      shade: 0.72,
+      shade: [0.72, 0.86],
       build: (root) => [
         text(root, lettering({ text: COPY.cathedral.name, ...NAME }), 'name', 0),
         text(root, lettering({ text: COPY.cathedral.line, ...BODY }), 'body', 1.35, 0.12),
@@ -342,7 +357,7 @@ const specs = () => {
       tall: [0.06, 0.7],
       far: 16,
       follow: 0.7,
-      shade: 0.4,
+      shade: [0.4, 0.5],
       build: (root) => [text(root, lettering({ text: COPY.cathedral.mirror, ...BODY }), 'body', 0)],
     },
     ...PLACES.map((p) => planetSpec(p.id)),
@@ -353,7 +368,7 @@ const specs = () => {
       wide: [0.06, 0.34],
       tall: [0.06, 0.74],
       far: 4,
-      shade: 0.6,
+      shade: [0.6, 0.6],
       gate: () => (get().running ? 0 : 1),
       build: (root) => [
         text(root, lettering({ text: COPY.heart.name, ...NAME }), 'name', 0),
@@ -367,7 +382,7 @@ const specs = () => {
       wide: [0.06, 0.5],
       tall: [0.06, 0.58],
       far: 60,
-      shade: 0.35,
+      shade: [0.35, 0.8],
       gate: () => (get().running ? 1 : 0),
       build(root) {
         since = datePlate(root)

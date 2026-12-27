@@ -80,7 +80,7 @@ export function updateLights(dt: number, camera: PerspectiveCamera) {
   const breath = 1 + 0.018 * Math.sin(t * 1.7) + 0.012 * Math.sin(t * 2.9 + 1)
   // An open planet has the room to itself.
   hush = 1 - 0.72 * smooth(0, 1, director.open.t)
-  lamp.intensity = 105 * mood.lamp * director.ignite * breath * hush
+  lamp.intensity = 105 * mood.lamp * director.ignite * breath * hush * (1 + 1.4 * director.flare)
 
   key.intensity = mood.key
   key.color.setRGB(mood.r, mood.g, mood.b)

@@ -34,6 +34,14 @@ class Director {
   ignite = 0
   /** 0 is up, 1 is pulled. */
   lever = 0
+  /** Seconds since the lever was pulled. Negative while the machine is stopped. */
+  since = -1
+  /** The ember flares when the machine starts, then settles. */
+  flare = 0
+  /** Vertical field of view in use, in degrees. */
+  fov = 42
+  /** Drawing pixels per page pixel. Changes with the quality tier. */
+  ratio = 1
   /** 0 is closed, 1 is fully open. */
   readonly open = { t: 0, id: null as PlanetId | null }
   readonly pose: number[] = new Array(POSE.size).fill(0)
@@ -210,6 +218,7 @@ class Director {
     sound.clunk(1)
     sound.toll()
     gsap.to(this, { lever: 1, duration: 0.3, ease: 'power2.in', overwrite: 'auto' })
+    gsap.timeline().to(this, { flare: 1, duration: 0.22, ease: 'power2.out' }).to(this, { flare: 0, duration: 3.4, ease: 'power2.inOut' })
     gsap.delayedCall(get().reduced ? 0.6 : 1.5, () => {
       if (get().running && this.s < HEART_S + 0.4 && this.s > HEART_S - 1) this.carryTo(END_S, 15)
     })
@@ -285,6 +294,7 @@ class Director {
     // The wheelwork is heavy: scrolling pushes it, friction stops it.
     const push = clamp(this.speed, -4, 4)
     this.coast = reduced ? 0 : damp(this.coast, push * 0.55, Math.abs(push) > Math.abs(this.coast) ? 5 : 0.9, dt)
+    this.since = running ? Math.max(0, this.since) + dt : -1
     this.runSpeed = damp(this.runSpeed, running ? (reduced ? 0.12 : 1) : 0, running ? 0.45 : 0.9, dt)
     this.run += this.runSpeed * dt
     this.crank += (reduced ? this.speed * 0.35 : this.coast) * dt * 1.6 + this.runSpeed * dt * 1.15
@@ -363,7 +373,7 @@ class Director {
     camera.lookAt(this.look)
     if (v[POSE.roll]) camera.rotateZ(v[POSE.roll])
 
-    camera.fov = fov
+    camera.fov = this.fov = fov
     camera.aspect = this.aspect
     this.shift.x = sx
     this.shift.y = sy

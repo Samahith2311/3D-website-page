@@ -23,7 +23,8 @@ export function Studio() {
     }
   }, [scene])
 
-  useFrame(({ camera, size }, dt) => {
+  useFrame(({ gl, camera, size }, dt) => {
+    director.ratio = gl.getPixelRatio()
     director.update(dt, camera as PerspectiveCamera, size.width, size.height)
     updateLights(dt, camera as PerspectiveCamera)
     scene.environmentIntensity = mood.env

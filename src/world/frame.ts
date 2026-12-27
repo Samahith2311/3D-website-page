@@ -1,5 +1,6 @@
 import { Group, Matrix4, Quaternion, Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three'
 import { director } from '../core/director'
+import { clamp } from '../core/path'
 import { END_S, LOAD_START } from '../core/stations'
 import type { PlanetId } from '../core/store'
 import { enamel, metal, stock } from '../finish/materials'
@@ -21,23 +22,42 @@ import { orbits, TEETH, turnOrbits } from './orbits'
 
 const TAU = Math.PI * 2
 const RAD = Math.PI / 180
-const YAW = -0.32
+/** The toothed arch is turned, so its east foot stays clear of the way into the base. */
+const YAW = 0.42
 /** Polar axis of the cage, tilted like the Earth's. */
 const TILT = 23.5 * RAD
 
+/** The great toothed arch. It stands on the base, so it covers 137 of the 180 teeth of a full circle. */
 const MERIDIAN = { teeth: 180, module: 0.6 }
-const CROWN = { teeth: 14, module: 0.6 }
+const ARCH = { first: -23, last: 113 } as const
+/** A small carriage climbs the arch as the visitor travels. */
+const CARRIAGE = { teeth: 16, module: 0.6 }
 const STACK_M = 0.16
 const ARBOR = 330
 
 const LINK = 1.46
-const CHAIN = [30, 150, 270] as const
+/** Kept clear of the camera's way in and out, along +X and -X. */
+const CHAIN = [30, 150, 210, 330] as const
 
 const arc = (r: number, from: number, to: number, n: number, y = 0) =>
   Array.from({ length: n + 1 }, (_, i) => {
     const a = from + ((to - from) * i) / n
     return new Vector3(Math.sin(a) * r, y, Math.cos(a) * r)
   })
+
+/** Outline of the arch: teeth outside, a plain curve inside. */
+function archOutline(): Pt[] {
+  const per = 6
+  const all = toothing({ ...MERIDIAN, detail: 0 })
+  const out: Pt[] = []
+  for (let i = ARCH.first; i <= ARCH.last; i++) {
+    const k = ((i + MERIDIAN.teeth) % MERIDIAN.teeth) * per
+    out.push(...all.slice(k, k + per))
+  }
+  const step = TAU / MERIDIAN.teeth
+  for (let i = ARCH.last + 0.5; i >= ARCH.first - 0.5; i -= 0.5) out.push([Math.cos(i * step) * 51.8, Math.sin(i * step) * 51.8])
+  return out
+}
 
 /** The machine's own name, set around the front of the horizon ring. */
 function name(): BufferGeometry {
@@ -168,7 +188,19 @@ const steps: (() => void)[] = [
       ),
     ])
   },
-  () => (parts.meridian = plate(toothing({ ...MERIDIAN, detail: 0 }), [circle(51.8, 200), ...drillings(90, 52.55, 0.2, 8)], { depth: 1.15, bevel: 0.1 })),
+  () => {
+    const holes = Array.from({ length: 67 }, (_, i) => {
+      const a = ((ARCH.first + 3 + i * 2) * TAU) / MERIDIAN.teeth
+      return circle(0.2, 8, Math.cos(a) * 52.55, Math.sin(a) * 52.55)
+    })
+    parts.meridian = plate(archOutline(), holes, { depth: 1.15, bevel: 0.1 })
+    // Feet that hold the arch to the pillars beside it.
+    parts.foot = weld([
+      plate(slab(4.2, 3.4, 0.5, 4), [], { depth: 2.3, bevel: 0.14 }),
+      put(plate(slab(6.6, 1.3, 0.3, 3), [slab(3.4, 0.5, 0.24, 3)], { depth: 1.1, bevel: 0.1 }), { p: [-4.4, 0, 0] }),
+      ...[-1.3, 1.3].flatMap((x) => [-1, 1].map((y) => put(turn([[0, -1.35], [0.34, -1.35], [0.34, 1.35], [0, 1.35]], { segments: 6, chamfer: 0.06 }), { p: [x, y, 0] }))),
+    ])
+  },
   () => {
     parts.colure = turn(
       [
@@ -177,8 +209,9 @@ const steps: (() => void)[] = [
         [51.3, 0.38],
         [49.9, 0.38],
       ],
-      { closed: true, segments: 220, chamfer: 0.1 },
+      { closed: true, segments: 120, chamfer: 0.1, sweep: Math.PI },
     )
+    parts.clamp = plate(slab(3.4, 2.6, 0.4, 4), [], { depth: 1.7, bevel: 0.14 })
     parts.tropic = turn(
       [
         [41.6, -0.24],
@@ -214,8 +247,17 @@ const steps: (() => void)[] = [
     parts.medalEnamel = turn([[0, 0], [1.5, 0], [1.44, 0.05], [0, 0.11]], { segments: 40 })
   },
   () => {
-    // The crown carries the whole cage and drives the meridian ring.
-    parts.crownPinion = pinion({ ...CROWN, width: 1.9, bevel: 0.08, bore: 0.7 })
+    parts.rider = pinion({ ...CARRIAGE, width: 1.9, bevel: 0.08, bore: 0.7 })
+    parts.riderPlate = plate(
+      Array.from({ length: 40 }, (_, i): Pt => {
+        const a = (i / 40) * TAU
+        return [Math.cos(a) * 3.4, Math.sin(a) * 3.4 * (Math.sin(a) < 0 ? 1.95 : 1)]
+      }),
+      [circle(0.8, 20), circle(0.5, 14, -1.5, -4.4), circle(0.5, 14, 1.5, -4.4)],
+      { depth: 0.4, bevel: 0.08 },
+    )
+    parts.rollers = weld([-1.5, 1.5].map((x) => put(turn([[0, -1.7], [0.46, -1.7], [0.46, 1.7], [0, 1.7]], { segments: 20, chamfer: 0.08 }), { p: [x, -4.4, 0] })))
+    // The crown carries the whole cage.
     const shield: Pt[] = []
     for (let i = 0; i <= 24; i++) {
       const a = -0.5 + ((Math.PI + 1) * i) / 24
@@ -431,23 +473,35 @@ function assemble(): Chapter {
   const vertical = new Group()
   vertical.rotation.y = YAW
   root.add(vertical)
-  const meridian = fit(vertical, parts.meridian, ringBrass)
+  fit(vertical, parts.meridian, ringBrass)
+  const end = ((ARCH.first + 1.4) * TAU) / MERIDIAN.teeth
+  for (const side of [1, -1])
+    fit(vertical, parts.foot, black, { p: [side * Math.cos(end) * 52.7, Math.sin(end) * 52.7, 0], r: [0, side > 0 ? 0 : Math.PI, 0] })
   fit(vertical, parts.colure, ringBrass, { r: [0, Math.PI / 2, 0] })
-  const crownAt = pitch(MERIDIAN.teeth, MERIDIAN.module) + pitch(CROWN.teeth, CROWN.module)
+  for (const side of [1, -1]) fit(vertical, parts.clamp, black, { p: [0, 0.2, side * 50.4], r: [0, Math.PI / 2, 0] })
+  const crownAt = pitch(MERIDIAN.teeth, MERIDIAN.module) + 5
   const crown = new Group()
   crown.position.y = crownAt
   vertical.add(crown)
-  const crownPinion = fit(crown, parts.crownPinion, stock.wheel())
   fit(crown, parts.cheek, black, { p: [0, 0, 1.75] })
   fit(crown, parts.cheek, black, { p: [0, 0, -1.75] })
   fit(crown, parts.crownPin, lathe)
+
+  const carriage = new Group()
+  vertical.add(carriage)
+  const rider = new Group()
+  carriage.add(rider)
+  rider.position.y = pitch(MERIDIAN.teeth, MERIDIAN.module) + pitch(CARRIAGE.teeth, CARRIAGE.module)
+  const riderWheel = fit(rider, parts.rider, stock.wheel())
+  for (const side of [1, -1]) fit(rider, parts.riderPlate, black, { p: [0, 0, side * 1.45] })
+  fit(rider, parts.rollers, lathe, { p: [0, -3.9, 0] })
 
   const axis = new Vector3(Math.sin(TILT), Math.cos(TILT), 0)
   const polar = new Group()
   polar.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), axis)
   vertical.add(polar)
-  const reach = Math.sqrt(50 * 50 - 42 * 42)
-  for (const side of [-1, 1]) fit(polar, parts.tropic, ringBrass, { p: [0, 0, side * reach] })
+  // Only the northern tropic: the southern one would run through the base.
+  fit(polar, parts.tropic, ringBrass, { p: [0, 0, Math.sqrt(50 * 50 - 42 * 42)] })
 
   const ecliptic = new Group()
   ecliptic.rotation.set(-Math.PI / 2 + 0.36, 0.22, 0)
@@ -545,8 +599,11 @@ function assemble(): Chapter {
       const c = director.crank
       dial.rotation.z = -c * 0.06
       band.rotation.z = c * 0.05
-      meridian.rotation.z = -c * 0.035
-      crownPinion.rotation.z = meshed(meridian.rotation.z, MERIDIAN.teeth, CROWN.teeth, Math.PI / 2)
+      // The carriage starts low on the left and reaches the right foot at the end of the path.
+      const along = clamp((director.s + 0.4) / (END_S + 0.4))
+      const lean = 1.25 - along * 2.5
+      carriage.rotation.z = lean
+      riderWheel.rotation.z = meshed(-lean, MERIDIAN.teeth, CARRIAGE.teeth, Math.PI / 2)
       for (const a of arms) {
         const turned = a.base + orbits[a.id]
         a.turnable.rotation.y = turned

@@ -118,7 +118,7 @@ One coordinate system, one object, Y up, units are roughly metres. The lamp is t
 
 ## 4. Storyboard and camera path
 
-Places on the path are counted in `s`. One step of `s` is about one screen of scroll, and more where the camera turns or travels fast (`core/pace.ts` allows at most 110 degrees and 110 units for each step). The page is 16 windows long, plus 3 that unlock when the lever is pulled.
+Places on the path are counted in `s`. One step of `s` is about one screen of scroll, and more where the camera turns or travels fast (`core/pace.ts`). At its quickest, the camera turns 108 degrees in one screen of scroll. The page is 17 windows long, plus 3 that unlock when the lever is pulled.
 
 The camera is a function of `s` only: a smooth Hermite path through the keys in `core/stations.ts`, with low tangents at the stops so the camera leans in and rests instead of stopping dead. ScrollTrigger feeds `s`, a critically damped spring gives it weight, and one GSAP timeline plays lights, haze and captions from the same value.
 
@@ -291,7 +291,7 @@ Both passes were done on pictures of the whole journey, looking for reasons to m
 | Found | Done |
 |---|---|
 | A dot pattern in the light beams | Beams at half size, averaged over nine step offsets, weighted by depth |
-| The camera turned up to 264 degrees in one screen of scroll | Scroll pace: more wheel where the camera turns fast |
+| The camera turned up to 264 degrees in one screen of scroll | Scroll pace: more wheel where the camera turns fast. Now 108 degrees at most |
 | An empty stretch after the rose window, and nobody understood where its light came from | The camera swings outside for one look at lamp, mirror and window |
 | A furry picture in the mirror, burnt-out stained glass, a dim title | Slow waves in the mirror, lower glass, more light on the name |
 | The constellation stood behind its own name | Moved clear of it |

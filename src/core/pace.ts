@@ -9,8 +9,8 @@ import { END_S, path } from './stations'
  * so the picture never swings faster than the eye can follow. Everywhere else, one screen of scroll is one step of `s`.
  */
 
-/** The most one screen of scroll may ask for: degrees of turning, and distance travelled. */
-const TURN = 110
+/** What one screen of scroll may ask for before smoothing: degrees of turning, and distance travelled. Peaks end up about a quarter higher. */
+const TURN = 85
 const WAY = 110
 
 const STEP = 0.02

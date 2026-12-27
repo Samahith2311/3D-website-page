@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The Orrery</title>
+    <meta
+      name="description"
+      content="A giant mechanical model of a solar system, built by a forgotten watchmaker. Scroll to turn the crank and travel through the machine."
+    />
+    <meta name="theme-color" content="#000000" />
+    <meta property="og:title" content="The Orrery" />
+    <meta property="og:description" content="A model of a solar system, built by a watchmaker nobody remembers. Scroll to turn the crank." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/type/router.json" as="fetch" crossorigin="anonymous" />
+  </head>
+  <body>
+    <div id="root">
+      <p class="boot" role="status">Opening the workshop</p>
+    </div>
+    <noscript>
+      <p class="boot now">The Orrery is a 3D machine that runs in the browser. Turn on JavaScript and reload to see it.</p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

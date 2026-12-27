@@ -1,0 +1,179 @@
+@import '@fontsource/national-park/400.css';
+
+:root {
+  --black: #000;
+  --ivory: #f0e4cb;
+  --brass: #c8994b;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--black);
+  color: var(--ivory);
+  /* The scene is the scroll indicator. */
+  scrollbar-width: none;
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+/* Seen only when the code itself takes long to arrive. After that the 3D loading core takes over. */
+.boot {
+  position: fixed;
+  inset: auto 1.5rem 18vh;
+  margin: 0;
+  font: 400 1.125rem/1.5 'National Park', sans-serif;
+  text-align: center;
+  animation: boot 0.6s 1.4s both;
+}
+
+.boot.now {
+  animation: none;
+}
+
+@keyframes boot {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The scene never takes pointer events, so wheel and touch always reach the page. */
+.stage {
+  position: fixed;
+  inset: 0;
+  height: 100lvh;
+  pointer-events: none;
+}
+
+.track {
+  position: relative;
+  min-height: 100vh;
+  touch-action: pan-y;
+}
+
+.track > section {
+  position: absolute;
+  left: 0;
+  scroll-margin-top: 0;
+}
+
+/* Read aloud and reachable by search, drawn in 3D. */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* An invisible button that core/controls.ts keeps over its 3D part. */
+.part {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: transparent;
+  font-size: 1px;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.part.round {
+  border-radius: 50%;
+}
+
+.part.drag {
+  touch-action: none;
+}
+
+.part[data-live='false'] {
+  pointer-events: none;
+}
+
+.bead,
+.bead .part {
+  cursor: none;
+}
+
+/* The readable page for browsers without WebGL 2. */
+.reader {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 12vh 1.5rem;
+  font: 400 1.125rem/1.6 'National Park', sans-serif;
+}
+
+.reader h1,
+.reader h2 {
+  font-family: 'Bona Nova', serif;
+  font-weight: 700;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.reader h1 {
+  margin: 0 0 2rem;
+  font-size: clamp(2.75rem, 12vw, 4.5rem);
+}
+
+.reader h2 {
+  margin: 3.5rem 0 0.75rem;
+  font-size: 1.875rem;
+}
+
+.reader p {
+  margin: 0 0 1rem;
+}
+
+.reader .notice {
+  margin-bottom: 3rem;
+  padding: 1.25rem 0;
+  border-block: 1px solid var(--brass);
+}
+
+.reader dl {
+  margin: 1.25rem 0 0;
+}
+
+.reader dl div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+
+.reader dt {
+  font-weight: 600;
+}
+
+.reader dd {
+  margin: 0;
+}
+
+@media (max-width: 30rem) {
+  .reader dl div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

@@ -1,0 +1,428 @@
+import { Group, Mesh, Quaternion, Vector3 } from 'three'
+import { controls } from '../core/controls'
+import { director } from '../core/director'
+import { clamp, damp, mix, smooth } from '../core/path'
+import { END_S, HEART_S, stay } from '../core/stations'
+import { get, type PlanetId } from '../core/store'
+import { metal } from '../finish/materials'
+import { slab } from '../forge/outline'
+import { plate, put, turn, weld } from '../forge/solid'
+import { COPY, PLANETS } from '../page/copy'
+import type { Chapter, Plan } from '../world/chapter'
+import { centre, place, PLACES } from '../world/layout'
+import { orbits } from '../world/orbits'
+import { crankHandle, cutCrank } from './crank'
+import { onHud, page } from './lens'
+import { cutLetters, engraving, lettering, veil, type Lettering } from './lettering'
+import { cutPlaque, plaque, PLAQUE, type Plaque } from './plaque'
+import { polish } from './studio'
+
+/**
+ * Titles and lines, hung in the scene beside their subject.
+ *
+ * Each caption is laid out for the camera of its own station and then left in the world, so the visitor really
+ * passes it. A share of the camera's movement is followed, which keeps a line readable for as long as it is lit.
+ */
+
+/** Longest line, in em. Seventeen em is about 38 letters. */
+const WRAP = 17
+const NAME = { face: 'burin', leading: 1.05 } as const
+const BODY = { face: 'router', wrap: WRAP } as const
+
+type Spot = readonly [x: number, y: number]
+
+interface Sizes {
+  name: number
+  body: number
+  small: number
+}
+
+/** One line in the stack of a caption. Lengths are page pixels. */
+interface Piece {
+  /** Space above it, in body em. */
+  gap: number
+  height(z: Sizes): number
+  place(y: number, z: Sizes): void
+  update(dt: number, t: number): void
+  hidden?(): boolean
+}
+
+interface CaptionSpec {
+  /** Station whose camera the caption is laid out for. */
+  at: number
+  from: number
+  to: number
+  /** Top left corner, as shares of the page. */
+  wide: Spot
+  tall: Spot
+  /** Distance from the lens. */
+  far: number
+  follow?: number
+  shade?: number
+  build(root: Group): Piece[]
+  /** 1 while the caption may be seen, for captions that depend on more than scroll. */
+  gate?(): number
+}
+
+function text(root: Group, l: Lettering, size: keyof Sizes, gap: number, delay = 0): Piece {
+  root.add(l.mesh)
+  return {
+    gap,
+    height: (z) => l.height * z[size],
+    place(y, z) {
+      l.mesh.position.set(0, y, 0)
+      l.mesh.scale.setScalar(z[size])
+    },
+    update(_, t) {
+      l.turn.value = clamp((t - delay) / (1 - delay))
+      l.mesh.visible = l.turn.value > 0.004
+    },
+  }
+}
+
+function button(root: Group, p: Plaque, gap: number, delay = 0.35): Piece {
+  root.add(p.root)
+  return {
+    gap,
+    height: (z) => PLAQUE.tall * z.small,
+    place(y, z) {
+      p.root.position.set(0, y - (PLAQUE.tall / 2) * z.small, 0)
+      p.root.scale.setScalar(z.small)
+    },
+    update: (dt, t) => p.update(dt, clamp((t - delay) / (1 - delay))),
+  }
+}
+
+const eye = new Vector3()
+const up = new Vector3(0, 1, 0)
+const q = new Quaternion()
+
+class Caption {
+  readonly root = new Group()
+  private readonly reveal: { v: number }
+  private readonly pieces: Piece[]
+  private readonly shade = veil(1)
+  private readonly home = new Vector3()
+  private readonly offset = new Vector3()
+  private readonly facing = new Quaternion()
+  private stamp = -1
+  private scale = 1
+  private shown = 0
+  private readonly spec: CaptionSpec
+
+  constructor(spec: CaptionSpec) {
+    this.spec = spec
+    this.reveal = director.reveal(spec.from, spec.to)
+    this.root.add(this.shade.mesh)
+    this.pieces = spec.build(this.root)
+    this.root.visible = false
+  }
+
+  /** Works out size and place from the camera of the caption's own station. */
+  layout() {
+    const { at, wide, tall, far: d } = this.spec
+    const h = page.height
+    const w = page.width
+    const still = director.still(at, w / h)
+    const t = still.tall
+    const small = Math.min(w, page.visible)
+    const z: Sizes = {
+      name: mix(clamp(page.visible * 0.077, 40, 92), clamp(w * 0.118, 34, 66), t),
+      body: mix(clamp(page.visible * 0.0262, 17, 30), clamp(small * 0.0455, 16.5, 22), t),
+      small: mix(clamp(page.visible * 0.0205, 16, 23), 17, t),
+    }
+    const margin = Math.max(page.left + 22, w * mix(wide[0], tall[0], t))
+    // A caption never runs off a narrow page.
+    const room = (w - margin - page.right - 18) / (WRAP * z.body)
+    if (room < 1 && wide[0] < 0.5) z.body *= room
+
+    let y = 0
+    let first = true
+    for (const p of this.pieces) {
+      if (p.hidden?.()) continue
+      if (!first) y -= p.gap * z.body
+      p.place(y, z)
+      y -= p.height(z)
+      first = false
+    }
+    const tallness = -y
+    let top = page.visible * mix(wide[1], tall[1], t)
+    // Instruments keep the bottom of a tall page to themselves.
+    if (t > 0.5) top = Math.min(top, page.visible - page.bottom - 96 - tallness)
+
+    const u = (2 * d * still.half) / h
+    this.scale = u
+    this.offset.set((margin - (w / 2) * (1 + still.shift[0])) * u, ((h / 2) * (1 - still.shift[1]) - top) * u, -d)
+    this.facing.copy(still.quaternion)
+    this.home.copy(this.offset).applyQuaternion(still.quaternion).add(still.eye)
+    this.root.scale.setScalar(u)
+
+    const pad = z.body * 5
+    const across = Math.max(z.body * WRAP, z.name * 5)
+    this.shade.mesh.position.set(across / 2 - pad * 0.2, -tallness / 2, -z.body * 1.5)
+    this.shade.mesh.scale.set(across / 2 + pad, tallness / 2 + pad, 1)
+  }
+
+  update(dt: number) {
+    const { s, camera, open } = director
+    const { atlas } = get()
+    const near = s > this.spec.from - 0.5 && s < this.spec.to + 0.5
+    const gate = this.spec.gate ? this.spec.gate() : 1
+    const want = this.reveal.v * gate * (1 - smooth(0, 0.35, open.t))
+    this.shown = near ? damp(this.shown, atlas ? 0 : want, 14, dt) : 0
+    this.root.visible = near && this.shown > 0.003
+    if (!this.root.visible) {
+      for (const p of this.pieces) p.update(dt, 0)
+      return
+    }
+    if (this.stamp !== page.stamp) {
+      this.stamp = page.stamp
+      this.layout()
+    }
+    // Between the place in the world and the place in the picture.
+    const follow = this.spec.follow ?? 0.45
+    eye.copy(this.offset).applyQuaternion(camera.quaternion).add(camera.position)
+    this.root.position.lerpVectors(this.home, eye, follow)
+    this.root.quaternion.copy(q.copy(this.facing).slerp(camera.quaternion, follow))
+    this.root.scale.setScalar(this.scale)
+    this.shade.raise((this.spec.shade ?? 0.5) * smooth(0, 0.8, this.shown))
+    for (const p of this.pieces) p.update(dt, this.shown)
+  }
+
+  relayout() {
+    this.stamp = -1
+  }
+}
+
+const planetSpec = (id: PlanetId): CaptionSpec => {
+  const [a, b] = stay(id)
+  return {
+    at: (a + b) / 2,
+    from: a + 0.02,
+    to: b - 0.14,
+    wide: [0.06, 0.33],
+    tall: [0.06, 0.62],
+    far: place(id).radius * 5.2,
+    shade: 0.62,
+    build(root) {
+      const p = plaque(`open:${id}`, ['Open'])
+      return [
+        text(root, lettering({ text: PLANETS[id].name, ...NAME }), 'name', 0),
+        text(root, lettering({ text: PLANETS[id].line, ...BODY }), 'body', 1.35, 0.12),
+        button(root, p, 1.5),
+      ]
+    },
+  }
+}
+
+/** The maker's plate: when this visitor started the machine. It is stamped the moment the lever is pulled. */
+function datePlate(root: Group): Piece & { stamp(when: Date): void } {
+  const group = new Group()
+  root.add(group)
+  let wide = 1
+  const HIGH = 3.6
+  return {
+    gap: 1.4,
+    hidden: () => !group.children.length,
+    height: (z) => HIGH * z.small,
+    place(y, z) {
+      group.position.set(0, y - (HIGH / 2) * z.small, 0)
+      group.scale.setScalar(z.small)
+    },
+    update(_, t) {
+      const k = clamp((t - 0.2) / 0.8)
+      group.visible = k > 0.004
+      group.rotation.x = (1 - k) * -1.5
+    },
+    stamp(when) {
+      for (const c of group.children) if (c instanceof Mesh) c.geometry.dispose()
+      group.clear()
+      const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(when)
+      const hour = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(when)
+      const a = engraving({ text: COPY.finale.since, face: 'router' })
+      const b = engraving({ text: `${day}, ${hour}`, face: 'burin' })
+      wide = cutLetters({ text: `${day}, ${hour}`, face: 'burin' }).width * 1.18 + 2.6
+      const at = (loop: ReturnType<typeof slab>) => loop.map(([x, y]) => [x + wide / 2, y] as const)
+      const screws = [0.62, wide - 0.62].map((x) => put(turn([[0, 0], [0.2, 0], [0.2, 0.06], [0.12, 0.12], [0, 0.13]], { segments: 20, chamfer: 0.02 }), { p: [x, 0, 0.12] }))
+      group.add(
+        new Mesh(weld([plate(at(slab(wide, HIGH, 0.4, 6)), [], { depth: 0.24, bevel: 0.06 }), ...screws]), polish(metal({ color: '#d2a052', finish: 'straight', scale: 0.3, patina: 0.1, tarnish: 0.35, roughness: 0.36, grain: 0.06, anisotropy: 0.4, edge: 0.9 }))),
+      )
+      a.position.set(1.3, HIGH / 2 - 0.62, 0.1)
+      a.scale.setScalar(0.92)
+      b.position.set(1.3, HIGH / 2 - 1.86, 0.1)
+      b.scale.setScalar(1.18)
+      group.add(a, b)
+      onHud(group)
+    },
+  }
+}
+
+const specs = () => {
+  const start = plaque('halt', [COPY.finale.stop])
+  const back = plaque('again', [COPY.finale.back])
+  let since: ReturnType<typeof datePlate>
+  const list: CaptionSpec[] = [
+    {
+      at: 0,
+      from: -0.42,
+      to: 0.34,
+      wide: [0.735, 0.58],
+      tall: [0.06, 0.66],
+      far: 60,
+      shade: 0.3,
+      build(root) {
+        const crank = crankHandle()
+        const words = {
+          mouse: lettering({ text: COPY.hint.mouse, ...BODY }),
+          touch: lettering({ text: COPY.hint.touch, ...BODY }),
+        }
+        root.add(crank.root, words.mouse.mesh, words.touch.mesh)
+        return [
+          text(root, lettering({ text: COPY.arrival, ...BODY, wrap: 13.5 }), 'body', 0),
+          {
+            gap: 1.8,
+            height: (z) => 3 * z.body,
+            place(y, z) {
+              crank.root.position.set(1.15 * z.body, y - 1.5 * z.body, 0)
+              crank.root.scale.setScalar(z.body * 1.35)
+              for (const w of [words.mouse, words.touch]) {
+                w.mesh.position.set(3.2 * z.body, y - 1.5 * z.body + (w.cap / 2) * z.body, 0)
+                w.mesh.scale.setScalar(z.body)
+              }
+            },
+            update(dt, t) {
+              const k = clamp((t - 0.25) / 0.75)
+              crank.update(dt, k)
+              const { pointing } = get()
+              for (const id of ['mouse', 'touch'] as const) {
+                const w = words[id]
+                w.turn.value = Math.min(k, damp(w.turn.value, pointing === id ? 1 : 0, 8, dt))
+                w.mesh.visible = w.turn.value > 0.004
+              }
+            },
+          },
+        ]
+      },
+    },
+    {
+      at: 1.35,
+      from: 0.92,
+      to: 1.86,
+      wide: [0.06, 0.4],
+      tall: [0.06, 0.72],
+      far: 60,
+      shade: 0.3,
+      build: (root) => [text(root, lettering({ text: COPY.stopped, ...BODY }), 'body', 0)],
+    },
+    {
+      at: 3.75,
+      from: 3.3,
+      to: 4.3,
+      wide: [0.06, 0.34],
+      tall: [0.06, 0.62],
+      far: 22,
+      shade: 0.72,
+      build: (root) => [
+        text(root, lettering({ text: COPY.cathedral.name, ...NAME }), 'name', 0),
+        text(root, lettering({ text: COPY.cathedral.line, ...BODY }), 'body', 1.35, 0.12),
+      ],
+    },
+    {
+      at: 6.2,
+      from: 5.96,
+      to: 6.56,
+      wide: [0.58, 0.44],
+      tall: [0.06, 0.7],
+      far: 16,
+      follow: 0.7,
+      shade: 0.4,
+      build: (root) => [text(root, lettering({ text: COPY.cathedral.mirror, ...BODY }), 'body', 0)],
+    },
+    ...PLACES.map((p) => planetSpec(p.id)),
+    {
+      at: HEART_S,
+      from: 16.72,
+      to: HEART_S + 0.2,
+      wide: [0.06, 0.34],
+      tall: [0.06, 0.74],
+      far: 4,
+      shade: 0.6,
+      gate: () => (get().running ? 0 : 1),
+      build: (root) => [
+        text(root, lettering({ text: COPY.heart.name, ...NAME }), 'name', 0),
+        text(root, lettering({ text: COPY.heart.line, ...BODY }), 'body', 1.35, 0.12),
+      ],
+    },
+    {
+      at: END_S,
+      from: 19.75,
+      to: END_S + 9,
+      wide: [0.06, 0.5],
+      tall: [0.06, 0.58],
+      far: 60,
+      shade: 0.35,
+      gate: () => (get().running ? 1 : 0),
+      build(root) {
+        since = datePlate(root)
+        return [
+          text(root, lettering({ text: COPY.finale.name, ...NAME }), 'name', 0),
+          text(root, lettering({ text: COPY.finale.line, ...BODY }), 'body', 1.3, 0.12),
+          since,
+          button(root, back, 1.5, 0.3),
+          button(root, start, 0.7, 0.4),
+        ]
+      },
+    },
+  ]
+  return { list, stamp: (when: Date) => since.stamp(when) }
+}
+
+const steps: (() => void)[] = [
+  ...[COPY.cathedral.name, COPY.heart.name, COPY.finale.name, ...PLACES.map((p) => PLANETS[p.id].name)].map((t) => () => void cutLetters({ text: t, ...NAME })),
+  () => void cutLetters({ text: COPY.arrival, ...BODY, wrap: 13.5 }),
+  ...[COPY.stopped, COPY.cathedral.line, COPY.cathedral.mirror, COPY.heart.line, COPY.finale.line, COPY.hint.mouse, COPY.hint.touch, ...PLACES.map((p) => PLANETS[p.id].line)].map(
+    (t) => () => void cutLetters({ text: t, ...BODY }),
+  ),
+  () => void cutPlaque([COPY.finale.stop]),
+  () => void cutPlaque([COPY.finale.back]),
+  () => void cutPlaque(['Open']),
+  cutCrank,
+]
+
+function assemble(): Chapter {
+  const root = new Group()
+  const { list, stamp } = specs()
+  const captions = list.map((s) => new Caption(s))
+  for (const c of captions) root.add(c.root)
+  onHud(root)
+  const finale = captions[captions.length - 1]
+
+  // The whole planet can be pressed, not only its plaque.
+  for (const p of PLACES) {
+    const [a, b] = stay(p.id)
+    const middle = centre(p)
+    controls.part(`globe:${p.id}`, (at) => {
+      const { s, open } = director
+      if (get().atlas || get().phase !== 'live' || s < a || s > b) return 0
+      at.copy(middle).applyAxisAngle(up, orbits[p.id])
+      return p.radius * (1.08 + 0.5 * open.t)
+    })
+  }
+
+  let stamped = false
+  return {
+    root,
+    seen: [[-0.6, END_S + 1]],
+    update(dt) {
+      const { running } = get()
+      if (running && !stamped && director.since > 2.2) {
+        stamped = true
+        stamp(new Date(Date.now() - director.since * 1000))
+        finale.relayout()
+      } else if (!running) stamped = false
+      for (const c of captions) c.update(dt)
+    },
+  }
+}
+
+export const captions: Plan = { steps, assemble }

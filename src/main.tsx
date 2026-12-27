@@ -10,6 +10,8 @@ async function open() {
     root.render(<Reader />)
     return
   }
+  // The first typeface is needed as soon as the code arrives, so both travel at the same time.
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: '/type/router.json' }))
   const { default: App } = await import('./App')
   root.render(<App />)
   // Used by tools/shoot.mjs and tools/probe.mjs to hold the camera still and read timings.

@@ -83,7 +83,7 @@ function Planet({ id }: { id: PlanetId }) {
         {c.name}
       </h2>
       <p className="said">{c.line}</p>
-      <Part id={`open:${id}`} home={id} expanded={open} press={() => (sound.press(), director.toggle(id))}>
+      <Part id={`open:${id}`} home={id} press={() => (sound.press(), director.toggle(id))}>
         {open ? `Close ${c.name}` : `Open ${c.name}`}
       </Part>
       <dl className="said" hidden={!open}>
@@ -165,7 +165,7 @@ export function Page() {
 
       <nav aria-label="Chapters" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && get().focus?.startsWith('go:') && set({ atlas: false })}>
         <Part id="atlas" round expanded={atlas} press={() => (sound.press(), set({ atlas: !atlas }))}>
-          {atlas ? COPY.atlas.close : COPY.atlas.open}
+          {COPY.atlas}
         </Part>
         {(Object.keys(NAMES) as StopId[]).map((id) => (
           <Part key={id} id={`go:${id}`} current={now === id} reach={() => set({ atlas: true })} press={() => (sound.press(), set({ atlas: false }), director.travel(id))}>
@@ -173,7 +173,7 @@ export function Page() {
           </Part>
         ))}
       </nav>
-      <Part id="sound" round pressed={on} press={() => (sound.toggle(!on), set({ sound: !on }))}>
+      <Part id="sound" round press={() => (sound.toggle(!on), set({ sound: !on }))}>
         {on ? COPY.sound.on : COPY.sound.off}
       </Part>
 

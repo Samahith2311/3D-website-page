@@ -88,7 +88,7 @@ export const COPY = {
     back: 'Back to the start',
   },
   sound: { on: 'Turn sound off', off: 'Turn sound on' },
-  atlas: { open: 'Show chapters', close: 'Hide chapters' },
+  atlas: 'Chapters',
 } as const
 
 export const NAMES: Record<StopId, string> = {

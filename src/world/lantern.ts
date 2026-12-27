@@ -78,7 +78,8 @@ function pane(): BufferGeometry {
   const m = new Mold()
   const nx = 6
   const ny = 28
-  const r = R - 0.13
+  // The horn sits in the middle of the bars, so the tracery stands out on both sides.
+  const r = R - 0.01
   for (let j = 0; j <= ny; j++)
     for (let i = 0; i <= nx; i++) {
       const p = on(-HALF - 0.3 + ((2 * HALF + 0.6) * i) / nx, -TOP + (2 * TOP * j) / ny, r)
@@ -101,23 +102,29 @@ export const horn = new ShaderMaterial({
     uHot: { value: new Color('#ffd9a0') },
     uGlow: { value: 1 },
     uInside: { value: 0 },
+    uFlame: { value: 1 },
+    uBloom: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec3 vWorld;
     varying vec3 vPart;
+    varying vec3 vNorm;
     void main() {
       vPart = position;
+      vNorm = mat3(modelMatrix) * mat3(instanceMatrix) * normal;
       vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.);
       vWorld = w.xyz;
       gl_Position = projectionMatrix * viewMatrix * w;
     }
   `,
+  defines: { TURN_C: Math.cos(HEART_TURN).toFixed(5), TURN_S: Math.sin(HEART_TURN).toFixed(5) },
   fragmentShader: /* glsl */ `
     uniform sampler2D tGrime;
     uniform vec3 uInk, uHot;
-    uniform float uGlow, uInside;
+    uniform float uGlow, uInside, uFlame, uBloom;
     varying vec3 vWorld;
     varying vec3 vPart;
+    varying vec3 vNorm;
     void main() {
       vec3 ray = normalize(vWorld - cameraPosition);
       // Distance from the line of sight to the flame at the origin.
@@ -129,10 +136,24 @@ export const horn = new ShaderMaterial({
       vec4 g = texture2D(tGrime, uv), h = texture2D(tGrime, uv * 3.3 + .4);
       float veins = .62 + .55 * g.a + .25 * (h.r - .5) - .3 * h.g;
       vec3 outer = uInk * wide * veins + uHot * hot * 2.4;
-      // From the inside the walls are lit by the flame and stay darker than anything in front of them.
-      float up = vPart.y / 6.;
-      vec3 inner = uInk * (.075 + .05 * up) * veins * veins;
-      gl_FragColor = vec4(mix(outer, inner, uInside) * uGlow, 1.);
+      // From the inside, the flame throws the tracery of the movement's back plate onto the walls behind it.
+      vec3 d = normalize(vWorld);
+      d = vec3(d.x * TURN_C - d.z * TURN_S, d.y, d.x * TURN_S + d.z * TURN_C);
+      vec2 hit = d.xy * (1.2 / max(-d.z, .02));
+      float r = length(hit);
+      float bar = abs(fract(atan(hit.y, hit.x) * 1.27324) - .5) * 2.;
+      float half1 = 1. - .42 / max(r, .6);
+      float pane = smoothstep(half1 + .16, half1 - .16, bar) * smoothstep(.9, 1.25, r) * smoothstep(2.62, 2.2, r + .22 * bar * bar);
+      float lit = max(pane, smoothstep(2.7, 3.7, r));
+      lit = mix(1., lit, smoothstep(.0, .12, -d.z));
+      vec3 inner = uInk * (.012 + .105 * lit) * (.75 + .3 * d.y) * veins * veins;
+      // An open leaf is lit by its distance from the flame and by the angle it is held at.
+      float reach = 38. / dot(vWorld, vWorld);
+      float facing = abs(dot(normalize(vNorm), normalize(vWorld)));
+      outer *= mix(1., reach * (.18 + .95 * facing * facing), uBloom);
+      // A wall is seen from the inside when the line of sight leaves the globe through it.
+      float within = smoothstep(-.4, .4, dot(vWorld, ray)) * uInside;
+      gl_FragColor = vec4(mix(outer * uGlow, inner * uFlame, within), 1.);
     }
   `,
 })
@@ -175,6 +196,13 @@ const steps: (() => void)[] = [
       ],
       { segments: 48, chamfer: 0.03 },
     )
+    // Four thin ribs hold the crown up when the leaves are open. None of them crosses the way in.
+    parts.ribs = weld(
+      [45, 135, 225, 315].map((lon) => {
+        const heading = 90 - lon - (HEART_TURN * 180) / Math.PI
+        return rail(Array.from({ length: 41 }, (_, i) => on(heading, -TOP + 2 * TOP * (i / 40), R - 0.34)), slab(0.1, 0.16, 0.03, 1))
+      }),
+    )
     parts.knuckle = turn([[0, -0.26], [0.16, -0.26], [0.16, 0.26], [0, 0.26]], { segments: 14, chamfer: 0.03 })
   },
 ]
@@ -185,6 +213,7 @@ function assemble(): Chapter {
   const gores = fitMany(root, parts.gore, bright, Array.from({ length: COUNT }, () => new Matrix4()))
   const panes = fitMany(root, parts.pane, horn, Array.from({ length: COUNT }, () => new Matrix4()), { cast: false, receive: false })
   gores.frustumCulled = panes.frustumCulled = false
+  fit(root, parts.ribs, bright)
   const up = upright(root)
   fit(up, parts.collar, bright)
   fit(up, parts.collar, bright, { r: [Math.PI, 0, 0] })
@@ -236,7 +265,9 @@ function assemble(): Chapter {
       bloom = damp(bloom, get().running ? 1 : 0, get().running ? 0.9 : 1.6, dt)
       const away = smooth(HEART_S + 0.1, HEART_S + 0.7, s)
       pose(smooth(15.5, 16.2, s), bloom * Math.max(away, 0.12))
-      horn.uniforms.uInside.value = smooth(16.45, 16.85, s) * (1 - smooth(HEART_S + 0.35, HEART_S + 0.7, s))
+      horn.uniforms.uInside.value = smooth(14.9, 15.4, s) * (1 - smooth(HEART_S + 0.35, HEART_S + 0.7, s))
+      horn.uniforms.uBloom.value = smooth(0, 0.5, bloom * away)
+      horn.uniforms.uFlame.value = ignite * (1 + 0.6 * runSpeed + 3 * director.flare)
       const far = 1 - 0.45 * smooth(14.9, 16, s) * (1 - away)
       horn.uniforms.uGlow.value = ignite * far * (1 + 0.5 * runSpeed) * hush
     },

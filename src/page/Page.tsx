@@ -165,7 +165,7 @@ function useLever() {
 
 export function Page() {
   const track = useRef<HTMLElement>(null)
-  const { phase, progress, stop: now, running, atlas, sound: on } = useOrrery()
+  const { phase, progress, stop: now, running, atlas, sound: on, tour, help } = useOrrery()
   const lever = useLever()
 
   useEffect(() => {
@@ -207,6 +207,17 @@ export function Page() {
       <Part id="sound" round press={() => (sound.toggle(!on), set({ sound: !on }))}>
         {on ? COPY.sound.on : COPY.sound.off}
       </Part>
+      <Part id="tour" pressed={tour} press={() => (sound.press(), director.tour())}>
+        {tour ? 'Stop the tour' : 'Start the guided tour'}
+      </Part>
+      <Part id="help" expanded={help} press={() => (sound.press(), set({ help: !help, atlas: false }))}>
+        {help ? 'Close the help' : 'Show the controls'}
+      </Part>
+      <ul className="said" hidden={!help}>
+        {COPY.help.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
 
       <Section id="cathedral">
         <h2 className="said" id="cathedral-name">

@@ -1,0 +1,81 @@
+import { Group, Vector3 } from 'three'
+import { damp, mix, clamp } from '../core/path'
+import { get } from '../core/store'
+import { COPY } from '../page/copy'
+import { cutLetters, lettering, veil } from './lettering'
+import { hang, onHud, page, perPixel } from './lens'
+import { cutPlaque, PLAQUE, plaque } from './plaque'
+
+/**
+ * Two plaques at the foot of the picture, for the guided tour and for help, and the card that help opens.
+ * The card hangs nearer the lens than any caption, so its shade falls over them.
+ */
+
+const TOUR = [COPY.tour.off, COPY.tour.on]
+const HELP = [COPY.help.off, COPY.help.on]
+const CARD = 6
+const LINE = 1.75
+const GAP = 0.7
+
+export const dockSteps = [() => void cutPlaque(TOUR), () => void cutPlaque(HELP), ...COPY.help.lines.map((text) => () => void cutLetters({ text, face: 'router', wrap: Infinity }))]
+
+export function dock() {
+  const root = new Group()
+  const tour = plaque('tour', TOUR)
+  const help = plaque('help', HELP)
+  root.add(tour.root, help.root)
+
+  const card = new Group()
+  const lines = COPY.help.lines.map((text) => lettering({ text, face: 'router', wrap: Infinity }))
+  const widest = Math.max(...lines.map((l) => l.width))
+  const shade = veil(0.94)
+  shade.mesh.position.z = -0.4
+  shade.mesh.scale.set(widest * 1.15, lines.length * LINE * 1.2, 1)
+  card.add(shade.mesh)
+  lines.forEach((l, i) => {
+    l.mesh.position.set(-l.width / 2, ((lines.length - 1) / 2 - i) * LINE, 0)
+    card.add(l.mesh)
+  })
+  root.add(card)
+  onHud(root)
+
+  let shown = 0
+  let open = 0
+  const at = new Vector3()
+
+  return {
+    root,
+    update(dt: number) {
+      const { phase, atlas, running, open: planet, help: asked, tour: touring } = get()
+      const { visible, tall, left, right, bottom, width } = page
+      // Out of the way of the astrolabe, of the labels of an open planet, and of the finale.
+      shown = damp(shown, phase === 'live' && !atlas && !running && !planet ? 1 : 0, 6, dt)
+      const em = mix(clamp(visible * 0.019, 15, 20), 14, tall)
+      const u = perPixel() * em
+      const all = (tour.width + help.width + GAP) * em
+      const x = left + (width - left - right - all) / 2
+      const y = visible - bottom - (PLAQUE.tall / 2) * em - 14
+      hang(tour.root.position, x, y)
+      hang(help.root.position, x + (tour.width + GAP) * em, y)
+      tour.root.scale.setScalar(u)
+      help.root.scale.setScalar(u)
+      tour.say(touring ? 1 : 0)
+      help.say(asked ? 1 : 0)
+      tour.update(dt, shown)
+      help.update(dt, shown)
+
+      open = damp(open, asked && phase === 'live' ? 1 : 0, 9, dt)
+      card.visible = open > 0.01
+      shade.raise(open)
+      if (!card.visible) return
+      const size = Math.min(mix(20, 17, tall), (width * 0.9) / widest)
+      hang(at, width / 2, visible / 2, CARD)
+      card.position.copy(at)
+      card.scale.setScalar(size * perPixel(CARD))
+      for (const l of lines) {
+        l.turn.value = open
+        l.glow.value = 0.8
+      }
+    },
+  }
+}

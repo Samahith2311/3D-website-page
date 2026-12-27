@@ -168,11 +168,11 @@ visit('keyboard', {}, '?probe&tier=1', async (page, ok, live) => {
     order.push(await page.evaluate(() => document.activeElement?.dataset?.control ?? null))
   }
   const names = ['arrival', 'cathedral', 'cinder', 'rime', 'fathom', 'carillon', 'remnant', 'heart']
-  const want = ['atlas', ...names.map((n) => `go:${n}`), 'sound', ...names.slice(2, 7).map((n) => `open:${n}`), 'lever']
+  const want = ['atlas', ...names.map((n) => `go:${n}`), 'sound', 'tour', 'help', ...names.slice(2, 7).map((n) => `open:${n}`), 'lever']
   ok('Tab visits every control in reading order', JSON.stringify(order) === JSON.stringify(want), order)
   await page.evaluate(() => document.activeElement.blur())
 
-  await page.focus('[data-control="sound"]')
+  await page.focus('[data-control="help"]')
   await page.keyboard.press('Tab')
   ok('focus on a planet brings the camera there', await until(page, () => window.__orrery.get().stop === 'cinder' && window.__orrery.controls.shown('open:cinder')))
   await page.keyboard.press('Enter')

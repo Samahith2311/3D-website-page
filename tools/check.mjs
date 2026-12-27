@@ -163,7 +163,7 @@ visit('mouse', {}, '?probe&tier=1', async (page, ok, live) => {
 visit('keyboard', {}, '?probe&tier=1', async (page, ok, live) => {
   await live()
   const order = []
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 19; i++) {
     await page.keyboard.press('Tab')
     order.push(await page.evaluate(() => document.activeElement?.dataset?.control ?? null))
   }

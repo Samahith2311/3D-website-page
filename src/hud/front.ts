@@ -130,9 +130,11 @@ function cursor() {
     root,
     frame: frame.mesh,
     update(dt: number, time: number) {
-      const { pointing, hot: id, reduced } = get()
+      const { pointing, hot: id, reduced, tier } = get()
       const { pointer } = director
-      const on = pointing === 'mouse' && pointer.seen
+      const mouse = pointing === 'mouse' && pointer.seen
+      // A drawn cursor on a slow machine trails behind the hand, so the lowest tier keeps the system's own.
+      const on = mouse && tier > 0
       document.documentElement.classList.toggle('bead', on)
       shown = damp(shown, on ? 1 : 0, 16, dt)
       root.visible = shown > 0.02
@@ -143,7 +145,7 @@ function cursor() {
       px = x
       py = y
 
-      const box = on && id && WORDS.test(id) && controls.shown(id) ? controls.where(id) : null
+      const box = mouse && id && WORDS.test(id) && controls.shown(id) ? controls.where(id) : null
       held = damp(held, box ? 1 : 0, 14, dt)
       const air = 7 - 3 * press
       const want = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width + air * 2, h: box.height + air * 2, r: CORNER } : { x, y, w: 32, h: 32, r: 16 }

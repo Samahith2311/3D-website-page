@@ -33,6 +33,7 @@ Then open http://localhost:4173. The build is the `dist` folder. It holds only s
 | Horn, lower left | Turns the sound on and off. It is off at first |
 | A planet, or its Open button | Takes the planet apart and names its parts. Escape closes it |
 | Tour, or the T key | Carries you from chapter to chapter. Scrolling takes back control |
+| Calm | Reduces motion: stations are shown still, with no flights |
 | Help, or the H key | Shows the controls |
 | Left and right arrows, or 1 to 8 | Goes to a chapter |
 | Drag across a planet | Turns it |
@@ -93,17 +94,16 @@ Production build, full quality, 1920 x 1080, Chrome on Windows 11 with an RTX 40
 **Known weak spots**
 
 - The loading core stands still twice, for about 250 and 125 ms, while large parts are handed to the graphics card.
-- Unlocking the core and flying out of it takes about eight seconds. Scrolling makes the flight faster, and Escape or a double click or tap skips it, but nothing on screen says so. Double tap has not been tried on a real phone.
+- Unlocking the core and flying out of it takes about eight seconds. Escape or a double click or tap skips it, and a line on screen says so. Double tap has not been tried on a real phone.
 - The compressed code is 620 kB, more than the 500 kB in the plan. The first and last view also draw more than planned, about 480 and 510 calls and more than two million triangles. The graphics card above does not mind. Weaker ones may drop to a lower quality there.
-- On the lowest quality there are no light beams, so the Gear Cathedral loses much of its mood.
-- Between Carillon and Remnant the picture is dark for a moment while the light moves on.
+- The lowest quality now draws short light beams. What they cost on a slow graphics card has not been measured.
 - In the last chapter on a small phone, some words stand in front of the machine: one button when the phone is held sideways, the name of the chapter when it is held upright. They stay readable.
 - Rime's ice bends a flat picture of the movement inside, and does not trace light through the glass. From a steep angle that can be seen.
-- The camera turns fastest after the mirror and when it leaves Remnant, up to 108 degrees in one screen of scrolling. People who get motion sick should switch on "reduce motion". The page has no switch of its own for it.
+- The camera turns fastest after the mirror and when it leaves Remnant, up to 108 degrees in one screen of scrolling. People who get motion sick can press "Calm".
 
 **Before you publish it**
 
-- There is no preview picture for links shared in chats and social networks. It needs the final web address.
+- The preview picture for shared links is `public/preview.jpg`. The page still needs the tags that point to it, with the final web address.
 - Words and dates are in English only.
 
 ## Typefaces

@@ -10,7 +10,8 @@
  *   --size    window size                       1920x1080
  *   --tier    quality tier 0 to 3               3
  *   --at      scroll positions                  none
- *   --open    planet to open at each position
+ *             add :id to open a planet there, as in 9.55:rime
+ *   --open    planet to open at every position
  *   --run     pull the lever first
  *   --film    also record loading, and save one frame every N milliseconds
  *   --reduce  prefers-reduced-motion
@@ -36,7 +37,7 @@ if (opt.nowebgl) url.searchParams.set('nowebgl', '')
 else url.searchParams.set('tier', String(opt.tier ?? 3))
 const [width, height] = (opt.size ?? '1920x1080').split('x').map(Number)
 const out = opt.out ?? 'shots/shot'
-const at = opt.at === undefined ? [] : String(opt.at).split(',').map(Number)
+const at = opt.at ? String(opt.at).split(',').map((x) => { const [s, id] = x.split(':'); return { s: Number(s), open: id ?? opt.open } }) : []
 mkdirSync(dirname(out), { recursive: true })
 
 const browser = await chromium.launch({
@@ -118,10 +119,14 @@ try {
     await page.evaluate(() => void window.__orrery.gsap.globalTimeline.timeScale(1))
     if (opt.run) await page.evaluate(() => void (window.__orrery.set({ running: true }), (window.__orrery.director.lever = 1)))
     if (opt.atlas) await page.evaluate(() => void window.__orrery.set({ atlas: true }))
-    for (const s of at) {
+    for (const { s, open } of at) {
       await page.evaluate((v) => void window.__orrery.director.hold(v), s)
-      if (opt.open) await page.evaluate((id) => void (window.__orrery.get().open !== id && window.__orrery.director.toggle(id)), opt.open)
-      await page.waitForTimeout(Number(opt.wait) || 1300)
+      await page.evaluate((id) => {
+        const { get, director } = window.__orrery
+        if (!id) director.close()
+        else if (get().open !== id) director.toggle(id)
+      }, open)
+      await page.waitForTimeout(Number(opt.wait) || (open ? 1900 : 1100))
       if (opt.hover) {
         const r = await page.evaluate((id) => window.__orrery.controls.where(id)?.toJSON() ?? null, opt.hover)
         if (r) await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 4 })
@@ -132,7 +137,7 @@ try {
         await page.focus(`[data-control="${opt.focus}"]`)
         await page.waitForTimeout(600)
       }
-      console.log(await shot(`${s.toFixed(2)}${opt.open ? `-${opt.open}` : ''}`))
+      console.log(await shot(`${s.toFixed(2)}${open ? `-${open}` : ''}`))
     }
   }
 } catch (e) {

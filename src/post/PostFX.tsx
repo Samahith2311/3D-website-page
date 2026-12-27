@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { N8AOPostPass } from 'n8ao'
-import { BloomEffect, DepthOfFieldEffect, EffectComposer, EffectPass, KernelSize, RenderPass, SMAAEffect, SMAAPreset } from 'postprocessing'
+import { BlendFunction, BloomEffect, DepthOfFieldEffect, EffectComposer, EffectPass, KernelSize, RenderPass, SMAAEffect, SMAAPreset } from 'postprocessing'
 import { useEffect, useMemo } from 'react'
 import { HalfFloatType, Vector2, type PerspectiveCamera } from 'three'
 import { mood } from '../core/moods'
@@ -52,7 +52,8 @@ export function PostFX() {
     })
     const haze = new HazeEffect()
     const focus = new DepthOfFieldEffect(camera, { focusDistance: 10, focusRange: 5, bokehScale: 2, resolutionScale: 0.5 })
-    const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.85, luminanceThreshold: 1.05, luminanceSmoothing: 0.5, radius: 0.72, levels: 7, kernelSize: KernelSize.LARGE })
+    // Added, not screened: the library's default blend bends hues once a channel passes 1.
+    const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, intensity: 0.6, luminanceThreshold: 1.05, luminanceSmoothing: 0.5, radius: 0.72, levels: 7, kernelSize: KernelSize.LARGE })
     const finish = new FinishEffect()
     const hazePass = new EffectPass(camera, haze)
     const focusPass = new EffectPass(camera, focus)

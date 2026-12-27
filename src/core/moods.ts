@@ -31,7 +31,7 @@ export interface Mood {
   /** Studio reflections: strength and turn in radians. */
   env: number
   turn: number
-  /** Darkness that swallows distance, glow around the lamp, visible shafts from the key light. */
+  /** Darkness that swallows distance, glowing air around the lamp, visible shafts from the key light. */
   fog: number
   haze: number
   shaft: number
@@ -79,7 +79,7 @@ const base: Mood = {
   gain: 1,
 }
 
-const cathedral: Mood = { ...base, lamp: 0.8, key: 6, ...at(MIRROR, v3(12, -46, 0), LAMP), cone: 0.42, rim: 0.5, ...from(v3(0.8, 0.7, 0.5)), env: 0.66, turn: 1.9, loupe: 3.2, fog: 0.006, haze: 0.25, shaft: 0.32 }
+const cathedral: Mood = { ...base, lamp: 0.8, key: 6, ...at(MIRROR, v3(12, -46, 0), LAMP), cone: 0.42, rim: 0.5, ...from(v3(0.8, 0.7, 0.5)), env: 0.66, turn: 1.9, loupe: 3.2, fog: 0.006, haze: 0.2, shaft: 0.32 }
 
 const STATES: readonly State[] = [
   {
@@ -129,11 +129,16 @@ const STATES: readonly State[] = [
   },
   {
     hold: [16.4, HEART_S + 0.1],
-    v: { ...base, lamp: 0.85, key: 2.2, ...at(v3(3, 13, 9).applyAxisAngle(v3(0, 1, 0), HEART_TURN), v3(0, -1.6, 0), WARM), cone: 0.55, rim: 0.4, ...from(v3(0.2, 1, 0.3)), env: 0.5, turn: 6.3, loupe: 1.1, haze: 0.16, gain: 1 },
+    v: { ...base, lamp: 0.045, key: 2.2, ...at(v3(3, 13, 9).applyAxisAngle(v3(0, 1, 0), HEART_TURN), v3(0, -1.6, 0), WARM), cone: 0.55, rim: 0.4, ...from(v3(0.2, 1, 0.3)), env: 0.55, turn: 6.3, loupe: 0.9, haze: 0.1, gain: 1 },
   },
   {
-    hold: [18.4, END_S],
-    v: { ...base, lamp: 2.1, key: 1.5, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(0.9, 0.35, -1)), env: 0.62, turn: 6.5, loupe: 0, haze: 1.5 },
+    // The lamp opens around the visitor. Thin air, so the leaves and the movement stay readable.
+    hold: [17.75, 18.15],
+    v: { ...base, lamp: 0.5, key: 1.6, ...at(v3(40, 70, 60), v3(0, 0, 0), WARM), cone: 0.3, rim: 0.8, ...from(v3(-0.6, 0.5, -0.8)), env: 0.62, turn: 6.4, loupe: 0.5, haze: 0.55 },
+  },
+  {
+    hold: [19.1, END_S],
+    v: { ...base, lamp: 2.1, key: 1.5, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(0.9, 0.35, -1)), env: 0.62, turn: 6.5, loupe: 0, haze: 2.6 },
   },
 ]
 

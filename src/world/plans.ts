@@ -4,6 +4,7 @@ import type { Plan } from './chapter'
 import { cinder } from './cinder'
 import { fathom } from './fathom'
 import { frame as cage } from './frame'
+import { heart as movement } from './heart'
 import { lantern } from './lantern'
 import { remnant } from './remnant'
 import { rime } from './rime'
@@ -12,4 +13,4 @@ import { rime } from './rime'
 export const frame: readonly Plan[] = [cage, lantern]
 export const wheels: readonly Plan[] = [cathedral]
 export const worlds: readonly Plan[] = [cinder, rime, fathom, carillon, remnant]
-export const heart: readonly Plan[] = []
+export const heart: readonly Plan[] = [movement]

@@ -116,12 +116,12 @@ export const path = new Track([
   // Back to the centre, and inside the lamp.
   key(15.7, { p: outward(38).multiplyScalar(24).add(v3(0, 4.5, 0)), l: v3(0, 0.4, 0), fov: 40, sharp: 14, blur: 1.6 }),
   key(16.45, { p: heart(0, 1.4, 11), l: v3(0, 0.2, 0), fov: 46, focus: 8, sharp: 8, blur: 1.6 }),
-  key(HEART_S, { p: heart(0, 0.75, 4.75), l: heart(0, -0.25, 0), fov: 56, tall: [0, 0.06], focus: 3.8, sharp: 3.4, blur: 1.8, flow: 0.2 }),
+  key(HEART_S, { p: heart(0, 0.75, 4.75), l: heart(0, -0.25, 0), fov: 56, wide: [0.18, 0], tall: [0, 0.06], focus: 3.8, sharp: 3.4, blur: 1.8, flow: 0.2 }),
 
   // Unlocked by the lever: out through the opened lamp, back to the front, and up.
   key(18.0, { p: heart(0, 9.5, 17), l: v3(0, 3, 0), fov: 54, sharp: 24, blur: 1 }),
-  key(19.2, { p: v3(15, 34, 92), l: v3(0, 10, 0), fov: 50, sharp: 90, blur: 0.7 }),
-  key(END_S, { p: v3(0, 42, 186), l: v3(0, 31, 0), fov: 50, tall: [0, 0.06], sharp: 200, blur: 0.4, flow: 0 }),
+  key(19.2, { p: v3(15, 34, 92), l: v3(0, 10, 0), fov: 50, sharp: 700, blur: 0.5 }),
+  key(END_S, { p: v3(0, 42, 186), l: v3(0, 31, 0), fov: 50, tall: [0, 0.06], sharp: 900, blur: 0.3, flow: 0 }),
 ])
 
 export interface Stop {

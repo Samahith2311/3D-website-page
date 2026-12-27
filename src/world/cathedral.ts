@@ -5,6 +5,7 @@ import { mood } from '../core/moods'
 import { filtering, GLASS_LAYER } from './lights'
 import { metal, stock } from '../finish/materials'
 import { ink } from '../finish/palette'
+import { SEEN } from '../finish/seen'
 import { sheets } from '../finish/textures'
 import { meshed, pinion, pitch, toothing, wheel } from '../forge/gears'
 import { circle, drillings, slab, window } from '../forge/outline'
@@ -372,6 +373,7 @@ function assemble(): Chapter {
       uniform float uLight;
       uniform mat4 modelMatrix;
       varying vec3 vP, vWorld;
+      ${SEEN}
       void main() {
         float d = length(vP.xy);
         float marks = texture2D(tGrime, vec2(d * .19, .37)).b - .5;
@@ -379,19 +381,8 @@ function assemble(): Chapter {
         vec2 slope = -vP.xy * ${(1 / (2 * FOCAL)).toFixed(5)} + vP.xy / max(d, .01) * marks * .0035 + (g.ra - .5) * .0016;
         vec3 n = normalize(mat3(modelMatrix) * vec3(slope, 1.));
         vec3 ray = reflect(normalize(vWorld - cameraPosition), n);
-        float ahead = -dot(ray, vWorld);
-        float miss = sqrt(max(dot(vWorld, vWorld) - ahead * ahead, 0.));
-        float inside = smoothstep(6.6, 6., miss) * step(0., ahead);
-        vec3 h = normalize(vWorld + ray * (ahead - sqrt(max(38.4 - miss * miss, 0.))));
-        // The lantern as the mirror sees it: twelve ribs, three hoops, a hot middle.
-        float rib = abs(fract(atan(h.x, h.z) * ${(12 / TAU).toFixed(5)}) - .5) * 2.;
-        float hoop = abs(fract(asin(clamp(h.y, -1., 1.)) * 1.9099) - .5) * 2.;
-        float bars = smoothstep(.96, .86, rib) * smoothstep(.97, .9, hoop);
-        vec3 lamp = mix(vec3(1., .46, .15), vec3(1., .76, .46), inside * (1. - miss * .12)) * (.16 + 1.5 * inside * bars * (1.3 - miss * .15));
-        float halo = exp(-max(miss - 6., 0.) * .05) * step(0., ahead);
-        vec3 room = vec3(.022, .014, .008) + vec3(.05, .028, .012) * max(ray.y, 0.);
         float worn = mix(1., .62, smoothstep(.5, .8, g.r));
-        gl_FragColor = vec4((room + lamp * mix(halo * halo * .8, 1., inside)) * worn * uLight, 1.);
+        gl_FragColor = vec4((roomSeen(ray) + lampSeen(vWorld, ray)) * worn * uLight, 1.);
       }
     `,
   })

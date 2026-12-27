@@ -105,6 +105,9 @@ class Director {
   /** The chapter the camera is on its way to. */
   bound: StopId | null = null
   private coast = 0
+  /** Where a drag asks the view to turn, in radians, and where it has got to. Both return to zero on release. */
+  readonly peek = { yaw: 0, pitch: 0 }
+  private readonly view = { yaw: 0, pitch: 0 }
   private readonly lean = { x: 0, y: 0 }
   private rest = 0
   private readonly eye = new Vector3()
@@ -468,6 +471,13 @@ class Director {
     const reach = Math.min(12, this.eye.distanceTo(this.look)) * 0.036
     camera.position.copy(this.eye)
     camera.up.copy(this.up)
+    camera.lookAt(this.look)
+    // A drag walks the view round what it is looking at.
+    this.view.yaw = damp(this.view.yaw, this.peek.yaw, 7, dt)
+    this.view.pitch = damp(this.view.pitch, this.peek.pitch, 7, dt)
+    this.q.copy(camera.quaternion)
+    camera.position.sub(this.look).applyAxisAngle(this.up, this.view.yaw)
+    camera.position.applyAxisAngle(this.eye.set(1, 0, 0).applyQuaternion(this.q).applyAxisAngle(this.up, this.view.yaw), this.view.pitch).add(this.look)
     camera.lookAt(this.look)
     this.q.copy(camera.quaternion)
     camera.position.add(this.eye.set(this.lean.x * reach, this.lean.y * reach * 0.6, 0).applyQuaternion(this.q))

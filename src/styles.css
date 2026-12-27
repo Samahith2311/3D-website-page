@@ -63,6 +63,7 @@ body {
 }
 
 .track {
+  user-select: none;
   position: relative;
   min-height: 100vh;
   touch-action: pan-y;

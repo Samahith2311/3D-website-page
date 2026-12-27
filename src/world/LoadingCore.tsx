@@ -10,7 +10,7 @@ import { enamel, knobs, metal, stock } from '../finish/materials'
 import { rough, roughLight } from '../finish/rough'
 import { innerToothing, meshed, toothing, wheel } from '../forge/gears'
 import { Iris } from '../forge/iris'
-import { circle, drillings, slab } from '../forge/outline'
+import { bridge, circle, drillings, slab } from '../forge/outline'
 import { plate, put, turn, weld } from '../forge/solid'
 import { sound } from '../sound/engine'
 import { inscribe } from '../type/inscription'
@@ -227,6 +227,14 @@ function build() {
     door.add(g)
     return g
   })
+  // The counter runs on one axle between two posts, with a carrying wheel on each end. The open door shows it from the side.
+  const carrier = put(wheel({ teeth: 40, module: 0.034, width: 0.07, bevel: 0.01, bore: 0.06, hub: 0.17, rim: 0.08, spokes: 5, bar: 0.07 }), { r: [0, Math.PI / 2, 0] })
+  add(carrier, brass, drums[0]).position.x = -0.28
+  add(carrier, brass, drums[2]).position.x = 0.28
+  const axle = turn([[0, -0.98], [0.07, -0.98], [0.07, 0.98], [0, 0.98]], { segments: 24, chamfer: 0.02 })
+  add(put(axle, { p: [0, 0, 0.02 - drumR], r: [0, Math.PI / 2, 0] }), stock.steel(), door)
+  const post = plate(bridge([[0, 0, 0.15], [0.62, 0, 0.11]]), [circle(0.07, 24)], { depth: 0.08, bevel: 0.014 })
+  for (const x of [-0.87, 0.87]) add(put(post.clone(), { p: [x, 0, 0.02 - drumR], r: [0, -Math.PI / 2, 0] }), frameBrass, door)
 
   const word = new Mesh(inscribe({ text: 'percent', face: 'router', align: 'center', depth: 0.06, bevel: 0.01 }).geometry, enamel({ scale: 1, glow: 0.3, louvre: true }))
   word.scale.setScalar(0.19)

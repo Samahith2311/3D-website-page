@@ -1,7 +1,8 @@
-import { Color, DoubleSide, Group, ShaderMaterial, Vector3, type BufferGeometry, type Mesh } from 'three'
+import { Color, DoubleSide, Group, ShaderMaterial, Vector3, type BufferGeometry, type Mesh, type WebGLRenderer } from 'three'
 import { smooth } from '../core/path'
 import { director } from '../core/director'
 import { mood } from '../core/moods'
+import { get } from '../core/store'
 import { filtering, GLASS_LAYER } from './lights'
 import { metal, stock } from '../finish/materials'
 import { ink } from '../finish/palette'
@@ -13,6 +14,7 @@ import { plate, put, sweep, turn, weld, type Pose, type Pt } from '../forge/soli
 import type { Chapter, Plan } from './chapter'
 import { around, fit, fitMany, upright } from './fit'
 import { BASE, MIRROR, ROSE } from './layout'
+import { Reflection } from './reflection'
 
 /**
  * The Gear Cathedral, inside the base.
@@ -355,10 +357,12 @@ function assemble(): Chapter {
   mirror.position.copy(MIRROR)
   mirror.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), lamp.add(nave).normalize())
   root.add(mirror)
-  // Spun silver, ground to focus the lamp on the rose window. It reflects the lantern the way a real dish would:
-  // from inside the beam its image fills the whole face, from anywhere else it slides off the edge.
+  // Spun silver, ground to focus the lamp on the rose window. From inside the beam the lamp fills the whole face,
+  // as it would in a real dish. Once the visitor has passed the window the face is read as flat (uFlat),
+  // so it can show the machine itself, with the lantern sliding off the edge.
+  const seen = new Reflection()
   const shine = new ShaderMaterial({
-    uniforms: { uLight: { value: 0 }, tGrime: sheets.grime },
+    uniforms: { uLight: { value: 0 }, uFlat: { value: 0 }, tGrime: sheets.grime, tSeen: { value: seen.target.texture }, uSeen: { value: seen.matrix } },
     vertexShader: /* glsl */ `
       varying vec3 vP, vWorld;
       void main() {
@@ -369,26 +373,38 @@ function assemble(): Chapter {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform sampler2D tGrime;
-      uniform float uLight;
-      uniform mat4 modelMatrix;
+      uniform sampler2D tGrime, tSeen;
+      uniform float uLight, uFlat;
+      uniform mat4 modelMatrix, uSeen;
       varying vec3 vP, vWorld;
       ${SEEN}
       void main() {
         float d = length(vP.xy);
         float marks = texture2D(tGrime, vec2(d * .19, .37)).b - .5;
         vec4 g = texture2D(tGrime, vP.xy * .1);
-        vec2 slope = -vP.xy * ${(1 / (2 * FOCAL)).toFixed(5)} + vP.xy / max(d, .01) * marks * .0035 + (g.ra - .5) * .0016;
+        vec2 uneven = vP.xy / max(d, .01) * marks * .0035 + (g.ra - .5) * .0016;
+        vec2 slope = -vP.xy * ${(1 / (2 * FOCAL)).toFixed(5)} * (1. - uFlat) + uneven;
         vec3 n = normalize(mat3(modelMatrix) * vec3(slope, 1.));
         vec3 ray = reflect(normalize(vWorld - cameraPosition), n);
         float worn = mix(1., .62, smoothstep(.5, .8, g.r));
-        gl_FragColor = vec4((roomSeen(ray) + lampSeen(vWorld, ray)) * worn * uLight, 1.);
+        vec3 c = roomSeen(ray) * uLight;
+        if (uFlat > 0.) {
+          vec4 at = uSeen * vec4(vWorld, 1.);
+          c = mix(c, texture2D(tSeen, at.xy / at.w + uneven * 3.).rgb, uFlat);
+        }
+        // Silver that has tarnished from the rim inward.
+        float old = smoothstep(4.5, 9.2, d + (g.b - .5) * 5.);
+        c += lampSeen(vWorld, ray) * uLight;
+        gl_FragColor = vec4(c * worn * mix(vec3(.96, .93, .86), vec3(.3, .23, .15), old), 1.);
       }
     `,
   })
-  fit(mirror, parts.dish, shine, quiet)
+  const dish = fit(mirror, parts.dish, shine, quiet)
   fit(mirror, parts.dishBack, stock.lathe(), { cast: false })
-  fit(root, parts.yoke, stock.bar(), { p: [MIRROR.x, MIRROR.y, 0], r: [0, Math.PI / 2, 0], cast: false })
+  const yoke = fit(root, parts.yoke, stock.bar(), { p: [MIRROR.x, MIRROR.y, 0], r: [0, Math.PI / 2, 0], cast: false })
+  dish.onBeforeRender = (gl, scene, camera) => {
+    if (shine.uniforms.uFlat.value > 0) seen.draw(gl as WebGLRenderer, scene, camera, mirror, [mirror, yoke])
+  }
   fit(root, parts.arm, stock.bar(), { cast: false })
 
   const step = bearing(D, E)
@@ -418,6 +434,7 @@ function assemble(): Chapter {
       const light = director.ignite * mood.lamp
       for (const p of panes) (p.material as ShaderMaterial).uniforms.uLight.value = light * (0.3 + 0.5 * near)
       shine.uniforms.uLight.value = light
+      shine.uniforms.uFlat.value = get().tier < 2 ? 0 : smooth(5.72, 6.02, director.s) * (1 - smooth(7.2, 7.35, director.s))
     },
   }
 }

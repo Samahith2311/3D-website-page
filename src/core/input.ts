@@ -39,7 +39,7 @@ export function listen(): () => void {
     director.push(((e.clientX - grab.last) / window.innerWidth) * 7)
     grab.last = e.clientX
     grab.far = Math.max(grab.far, Math.hypot(e.clientX - grab.x, e.clientY - grab.y))
-    director.peek.yaw = limit((-(e.clientX - grab.x) / window.innerWidth) * 1.4, 0.42)
+    director.peek.yaw = limit((-(e.clientX - grab.x) / window.innerWidth) * 1.1, 0.3)
     // A finger moving up or down is scrolling, so only a mouse tips the view.
     if (e.pointerType !== 'touch') director.peek.pitch = limit((-(e.clientY - grab.y) / window.innerHeight) * 0.6, 0.16)
   })

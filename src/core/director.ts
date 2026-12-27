@@ -425,8 +425,14 @@ class Director {
     this.flick = damp(this.flick, 0, 1.1, dt)
     this.crank += this.flick * dt
     for (const id of Object.keys(this.turned) as PlanetId[]) {
-      this.turned[id] += this.whirl[id] * dt
-      this.whirl[id] = damp(this.whirl[id], 0, 1.6, dt)
+      if (open === id) {
+        // An open planet swings back to face the visitor, where its labels were laid out.
+        this.turned[id] = damp(this.turned[id], Math.round(this.turned[id] / (Math.PI * 2)) * Math.PI * 2, 4, dt)
+        this.whirl[id] = 0
+      } else {
+        this.turned[id] += this.whirl[id] * dt
+        this.whirl[id] = damp(this.whirl[id], 0, 1.6, dt)
+      }
     }
     this.crank += (reduced ? this.speed * 0.35 : this.coast) * dt * 1.6 + this.runSpeed * dt * 1.15
 

@@ -33,7 +33,9 @@ export function Studio() {
     director.ratio = gl.getPixelRatio()
     director.update(dt, camera as PerspectiveCamera, size.width, size.height)
     updateLights(dt, camera as PerspectiveCamera)
-    scene.environmentIntensity = mood.env * director.lit
+    // Between Carillon and Remnant the key light goes out to be moved. The room's own light covers for it.
+    const gap = Math.max(0, 1 - Math.abs(director.s - 13.3) / 0.45)
+    scene.environmentIntensity = (mood.env + 0.55 * gap) * director.lit
     scene.environmentRotation.y = mood.turn
     // Before the lamp is lit, darkness hides everything beyond the loading core.
     ;(scene.fog as FogExp2).density = mood.fog + (1 - director.ignite) * 0.03

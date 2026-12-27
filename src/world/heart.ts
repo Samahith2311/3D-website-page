@@ -15,7 +15,7 @@ import {
 } from 'three'
 import { controls } from '../core/controls'
 import { director } from '../core/director'
-import { damp, mix } from '../core/path'
+import { damp, mix, smooth } from '../core/path'
 import { DENSITY } from '../core/quality'
 import { END_S, HEART_S } from '../core/stations'
 import { get } from '../core/store'
@@ -523,7 +523,8 @@ function assemble(): Chapter {
         if (swing > 0.5) {
           step++
           lean = -lean
-          if (s < HEART_S + 0.9) sound.tick(0.75)
+          // Heard everywhere the heart can be seen, fainter from far away.
+          sound.tick(mix(0.75, 0.2, smooth(HEART_S + 0.4, END_S - 0.6, s)))
         }
       }
       wheelAt = damp(wheelAt, (step * TAU) / 30, 24, dt)

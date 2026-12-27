@@ -21,6 +21,8 @@ class Engine {
   private noise!: AudioBuffer
   private humGain!: GainNode
   private humTone!: BiquadFilterNode
+  /** Strength of the latest struck sound. The horn moves with it and lets it die away. */
+  beat = 0
   private on = false
   private last = 0
   private tock = false
@@ -112,6 +114,7 @@ class Engine {
 
   private strike(modes: readonly Mode[], level: number, hiss: { f: number; q: number; t: number; a: number } | null, echo = 1) {
     if (!this.live) return
+    this.beat = Math.max(this.beat, Math.min(1, level))
     const ctx = this.ctx!
     const now = ctx.currentTime + 0.002
     const bus = ctx.createGain()

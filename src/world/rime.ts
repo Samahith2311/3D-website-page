@@ -26,8 +26,8 @@ import { plate, put, radial, sweep, turn, weld } from '../forge/solid'
 import type { Chapter, Plan } from './chapter'
 import { fit } from './fit'
 import { place } from './layout'
-import { allLights } from './lights'
-import { anchor, stand } from './planet'
+import { allLights, lights } from './lights'
+import { anchor, stand, unworn } from './planet'
 
 /**
  * Rime: a watch movement inside a ball of ice glass, cut in eighty facets and held by six claws.
@@ -332,7 +332,7 @@ function assemble(): Chapter {
   near.add(movement)
   const small = { scale: 0.7, patina: 0.12, tarnish: 0.35, roughness: 0.3 } as const
   const gilt = metal({ ...small, color: '#d8a957', finish: 'turned' })
-  const base = fit(movement, parts.plate, metal({ ...small, roughness: 0.46, color: '#c79a4e' }))
+  const base = fit(movement, parts.plate, metal({ ...small, roughness: 0.42, color: '#c79a4e', finish: 'perlage', spot: 0.11, anisotropy: 0.5 }))
   const train = new Group()
   movement.add(train)
   const w1 = fit(train, parts.w1, gilt, { p: [W1.x, W1.y, 0.2] })
@@ -353,8 +353,8 @@ function assemble(): Chapter {
 
   const pale = enamel({ color: '#a9c4bc', rim: 0, glow: 0.1, crackle: 0.5, scale: 0.3 })
   far.add(new Mesh(parts.top, pale), new Mesh(parts.bottom, pale))
-  // The stand-in shares the flat halves, which carry no wear marks.
-  for (const g of [parts.top, parts.bottom]) g.setAttribute('aWear', new BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2))
+  // The stand-in shares the flat halves.
+  for (const g of [parts.top, parts.bottom]) unworn(g)
 
   anchor('rime', top, -0.75, 1.75, 1.0)
   anchor('rime', train, W3.x, W3.y, 0.5)
@@ -389,7 +389,11 @@ function assemble(): Chapter {
       gl.clear()
       gl.render(scene, camera)
     }
+    // The cold light from behind would shine through the ice at full strength and turn the brass green.
+    const rim = lights.rim.intensity
+    lights.rim.intensity *= 0.25
     show(inner, INNER)
+    lights.rim.intensity = rim
     show(backs, INNER + 1)
     camera.layers.mask = mask
     scene.matrixWorldAutoUpdate = auto

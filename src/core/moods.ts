@@ -135,11 +135,12 @@ const STATES: readonly State[] = [
     v: { ...base, key: 3, ...onPlanet('fathom', { swing: -1.1, lift: 16, far: 30, c: PALE }), cone: 0.22, rim: 0.9, ...from(v3(1, 0.3, 0.4)), env: 0.75, turn: 4.4, loupe: 0.5, haze: 0.6, shaft: 0.16 },
   },
   {
-    hold: [12.3, 13.15],
+    hold: [12.1, 13],
     v: { ...base, key: 3.2, ...onPlanet('carillon', { swing: -0.9, lift: 20, far: 34, c: WARM }), cone: 0.26, rim: 0.8, ...from(v3(0.4, 0.3, 1)), env: 0.65, turn: 5.1, loupe: 0.5, haze: 0.5, shaft: 0.16 },
   },
   {
-    hold: [13.9, 14.75],
+    // Lit early, so the way there is not a walk in the dark.
+    hold: [13.65, 14.75],
     v: { ...base, key: 3.4, ...onPlanet('remnant', { swing: 0.9, lift: 16, far: 32, c: PALE }), cone: 0.22, rim: 0.9, ...from(v3(-0.5, 0.2, 1)), env: 0.5, turn: 5.7, loupe: 0.7, haze: 0.6, shaft: 0.08 },
   },
   {

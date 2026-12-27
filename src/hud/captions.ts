@@ -12,7 +12,7 @@ import type { Chapter, Plan } from '../world/chapter'
 import { centre, place, PLACES } from '../world/layout'
 import { orbits } from '../world/orbits'
 import { crankHandle, cutCrank } from './crank'
-import { onHud, page } from './lens'
+import { onHud, page, perPixel } from './lens'
 import { cutLetters, engraving, lettering, veil, type Lettering } from './lettering'
 import { cutPlaque, plaque, PLAQUE, type Plaque } from './plaque'
 import { polish } from './studio'
@@ -124,6 +124,7 @@ class Caption {
   private readonly offset = new Vector3()
   private readonly facing = new Quaternion()
   private stamp = -1
+  private margin = 0
   private scale = 1
   private shown = 0
   private dark = 0
@@ -154,6 +155,7 @@ class Caption {
     const pieces = this.pieces.filter((p) => !p.hidden?.())
     const end = w - page.right - 18
     const margin = Math.max(page.left + 22, Math.min(w * mix(wide[0], tall[0], t), end - Math.max(...pieces.map((p) => p.wide(z)))))
+    this.margin = margin
     for (const p of pieces) z[p.size] *= Math.min(1, (end - margin) / p.wide(z))
 
     let y = 0
@@ -204,10 +206,27 @@ class Caption {
     const follow = this.spec.follow ?? 0.45
     eye.copy(this.offset).applyQuaternion(camera.quaternion).add(camera.position)
     this.root.position.lerpVectors(this.home, eye, follow)
+    this.hold()
     this.root.quaternion.copy(q.copy(this.facing).slerp(camera.quaternion, follow))
     this.root.scale.setScalar(this.scale)
     this.shade.raise(this.dark * smooth(0, 0.8, this.shown))
     for (const p of this.pieces) p.update(dt, this.shown)
+  }
+
+  /** A line that drifts left past its place is held back more and more, so it never leaves the page while it is lit. */
+  private hold() {
+    if (this.margin > page.width / 2) return
+    const { camera, shift } = director
+    const at = this.root.position.sub(camera.position).applyQuaternion(q.copy(camera.quaternion).invert())
+    if (at.z < -0.1) {
+      const u = perPixel(-at.z)
+      const middle = (page.width / 2) * (1 + shift.x)
+      const x = at.x / u + middle
+      const edge = this.margin * 0.4
+      const give = this.margin - edge
+      if (x < this.margin) at.x = (edge + give * Math.exp((x - this.margin) / give) - middle) * u
+    }
+    at.applyQuaternion(camera.quaternion).add(camera.position)
   }
 
   relayout() {
@@ -220,8 +239,8 @@ const planetSpec = (id: PlanetId): CaptionSpec => {
   return {
     at: (a + b) / 2,
     from: a + 0.02,
-    // Gone before the next planet stands behind the words.
-    to: b - 0.3,
+    // Gone before the next planet stands behind the words, or before the last one passes in front of them.
+    to: b - (id === 'remnant' ? 0.5 : 0.3),
     wide: [0.06, 0.33],
     tall: [0.06, 0.62],
     far: place(id).radius * 5.2,

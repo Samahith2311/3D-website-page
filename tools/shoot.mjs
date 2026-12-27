@@ -22,7 +22,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { chromium } from 'playwright-core'
+import { openChrome } from './chrome.mjs'
 
 const opt = {}
 for (let i = 2; i < process.argv.length; i++) {
@@ -40,11 +40,7 @@ const out = opt.out ?? 'shots/shot'
 const at = opt.at ? String(opt.at).split(',').map((x) => { const [s, id] = x.split(':'); return { s: Number(s), open: id ?? opt.open } }) : []
 mkdirSync(dirname(out), { recursive: true })
 
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--force_high_performance_gpu', '--hide-scrollbars'],
-})
+const { browser, close } = await openChrome()
 const page = await browser.newPage({
   viewport: { width, height },
   deviceScaleFactor: opt.touch ? 2 : 1,
@@ -146,5 +142,5 @@ try {
 }
 const unique = [...new Set(errors)]
 console.log(unique.length ? `\n${unique.length} problem(s):\n${unique.join('\n')}` : 'console clean')
-await browser.close()
+await close()
 process.exit(unique.length ? 1 : 0)

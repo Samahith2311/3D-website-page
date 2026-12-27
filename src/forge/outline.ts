@@ -143,3 +143,20 @@ export function foil(lobes: number, r: number, cx: number, cy: number, turn = 0,
   }
   return out
 }
+
+/** The tightest smooth outline around several round bosses, the way a clockmaker saws a bridge. */
+export function bridge(bosses: readonly (readonly [x: number, y: number, r: number])[], n = 40): Pt[] {
+  const pts = bosses.flatMap(([x, y, r]) => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * TAU), y + r * Math.sin((i / n) * TAU)] as [number, number]))
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const turn = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+  const half = (list: [number, number][]) => {
+    const out: [number, number][] = []
+    for (const p of list) {
+      while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], p) <= 1e-9) out.pop()
+      out.push(p)
+    }
+    out.pop()
+    return out
+  }
+  return [...half(pts), ...half([...pts].reverse())]
+}

@@ -192,6 +192,8 @@ class Director {
         if (!this.flying) return
         this.flying = false
         for (const e of HANDS) window.removeEventListener(e, early)
+        window.removeEventListener('keydown', escape)
+        window.removeEventListener('dblclick', skip)
         set({ phase: 'live' })
         this.measure()
         this.place(stop(begin).s)
@@ -218,6 +220,26 @@ class Director {
         gsap.to(this, { ignite: 1, duration: 0.8, ease: 'power1.out' })
         land()
       }
+      /** Escape, or a double click or tap, cuts straight to the end of the flight. */
+      const skip = () => {
+        if (!flight || !this.flying) return
+        flight.kill()
+        flight = null
+        calm.kill()
+        gsap
+          .timeline()
+          .to(this, { dip: 1, duration: 0.25, ease: 'power1.in' })
+          .add(() => {
+            this.ignite = 1
+            this.s = this.rest = this.last = stop(begin).s
+            this.speed = 0
+            land()
+          })
+          .to(this, { dip: 0, duration: 0.6, ease: 'power1.out' })
+      }
+      const escape = (e: KeyboardEvent) => e.key === 'Escape' && skip()
+      window.addEventListener('keydown', escape)
+      window.addEventListener('dblclick', skip)
       for (const e of HANDS) window.addEventListener(e, early, { passive: true })
       if (reduced || begin !== 'arrival') {
         gsap

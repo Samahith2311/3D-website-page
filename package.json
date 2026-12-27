@@ -1,0 +1,40 @@
+{
+  "name": "the-orrery",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A scroll-driven 3D film set inside a giant mechanical model of a solar system.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "cut-type": "node tools/cut-type.mjs",
+    "shoot": "node tools/shoot.mjs",
+    "probe": "node tools/probe.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "gsap": "3.15.1",
+    "n8ao": "2.1.2",
+    "postprocessing": "6.39.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@fontsource/bona-nova": "6.0.0",
+    "@fontsource/national-park": "6.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "~0.187.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "opentype.js": "^1.3.4",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "wawoff2": "^2.0.1"
+  }
+}

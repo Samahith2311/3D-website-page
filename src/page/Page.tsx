@@ -165,7 +165,7 @@ function useLever() {
 
 export function Page() {
   const track = useRef<HTMLElement>(null)
-  const { phase, progress, stop: now, running, atlas, sound: on, tour, help } = useOrrery()
+  const { phase, progress, stop: now, running, atlas, sound: on, tour, help, reduced } = useOrrery()
   const lever = useLever()
 
   useEffect(() => {
@@ -209,6 +209,9 @@ export function Page() {
       </Part>
       <Part id="tour" pressed={tour} press={() => (sound.press(), director.tour())}>
         {tour ? 'Stop the tour' : 'Start the guided tour'}
+      </Part>
+      <Part id="calm" pressed={reduced} press={() => (sound.press(), director.endTour(), set({ reduced: !reduced }))}>
+        Reduce motion
       </Part>
       <Part id="help" expanded={help} press={() => (sound.press(), set({ help: !help, atlas: false }))}>
         {help ? 'Close the help' : 'Show the controls'}

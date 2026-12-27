@@ -90,6 +90,8 @@ export const COPY = {
   sound: { on: 'Turn sound off', off: 'Turn sound on' },
   atlas: 'Chapters',
   tour: { on: 'Stop', off: 'Tour' },
+  calm: { on: 'Lively', off: 'Calm' },
+  skip: { mouse: 'Double click or press Esc to skip', touch: 'Double tap to skip' },
   help: {
     on: 'Close',
     off: 'Help',

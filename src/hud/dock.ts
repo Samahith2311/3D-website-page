@@ -13,19 +13,22 @@ import { cutPlaque, PLAQUE, plaque } from './plaque'
 
 const TOUR = [COPY.tour.off, COPY.tour.on]
 const HELP = [COPY.help.off, COPY.help.on]
+const CALM = [COPY.calm.off, COPY.calm.on]
 const CARD = 6
 const LINE = 1.75
 /** The first lines of the card work with a finger. The rest are about keys. */
 const BY_TOUCH = 4
 const GAP = 0.7
 
-export const dockSteps = [() => void cutPlaque(TOUR), () => void cutPlaque(HELP), ...COPY.help.lines.map((text) => () => void cutLetters({ text, face: 'router', wrap: Infinity }))]
+export const dockSteps = [() => void cutPlaque(TOUR), () => void cutPlaque(HELP), () => void cutPlaque(CALM), ...COPY.help.lines.map((text) => () => void cutLetters({ text, face: 'router', wrap: Infinity }))]
 
 export function dock() {
   const root = new Group()
   const tour = plaque('tour', TOUR)
   const help = plaque('help', HELP)
-  root.add(tour.root, help.root)
+  const calm = plaque('calm', CALM)
+  const row = [tour, calm, help]
+  root.add(...row.map((p) => p.root))
 
   const card = new Group()
   const lines = COPY.help.lines.map((text) => lettering({ text, face: 'router', wrap: Infinity }))
@@ -53,23 +56,24 @@ export function dock() {
   return {
     root,
     update(dt: number) {
-      const { phase, atlas, running, open: planet, help: asked, tour: touring } = get()
+      const { phase, atlas, running, open: planet, help: asked, tour: touring, reduced } = get()
       const { visible, tall, left, right, bottom, width } = page
       // Out of the way of the astrolabe, of the labels of an open planet, and of the finale.
       shown = damp(shown, phase === 'live' && !atlas && !running && !planet ? 1 : 0, 6, dt)
-      const em = mix(clamp(visible * 0.019, 15, 20), 14, tall)
+      const em = mix(clamp(visible * 0.019, 15, 20), 12.5, tall)
       const u = perPixel() * em
-      const all = (tour.width + help.width + GAP) * em
-      const x = left + (width - left - right - all) / 2
+      const all = (row.reduce((sum, p) => sum + p.width, 0) + GAP * (row.length - 1)) * em
+      let x = left + (width - left - right - all) / 2
       const y = visible - bottom - (PLAQUE.tall / 2) * em - 14
-      hang(tour.root.position, x, y)
-      hang(help.root.position, x + (tour.width + GAP) * em, y)
-      tour.root.scale.setScalar(u)
-      help.root.scale.setScalar(u)
       tour.say(touring ? 1 : 0)
+      calm.say(reduced ? 1 : 0)
       help.say(asked ? 1 : 0)
-      tour.update(dt, shown)
-      help.update(dt, shown)
+      for (const p of row) {
+        hang(p.root.position, x, y)
+        p.root.scale.setScalar(u)
+        p.update(dt, shown)
+        x += (p.width + GAP) * em
+      }
 
       open = damp(open, asked && phase === 'live' ? 1 : 0, 9, dt)
       card.visible = open > 0.01

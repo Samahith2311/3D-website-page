@@ -1,6 +1,10 @@
 import { director } from './director'
 import { STOPS } from './stations'
 import { get, set, useOrrery, type StopId } from './store'
+import { sound } from '../sound/engine'
+
+/** A five-note scale, so that any run of knocks sounds well. */
+const NOTES = [523.25, 587.33, 659.25, 783.99, 880]
 
 /** Pointer, keyboard, address bar and motion preference. Scrolling itself is left to the browser. */
 export function listen(): () => void {
@@ -23,7 +27,7 @@ export function listen(): () => void {
     if (pointing !== get().pointing) set({ pointing })
   })
   // A drag that starts on nothing in particular turns the view. Controls keep their own drags.
-  let grab: { id: number; x: number; y: number } | null = null
+  let grab: { id: number; x: number; y: number; last: number; far: number } | null = null
   const letGo = () => {
     grab = null
     director.peek.yaw = director.peek.pitch = 0
@@ -31,18 +35,29 @@ export function listen(): () => void {
   const limit = (v: number, most: number) => Math.max(-most, Math.min(most, v))
   on<PointerEvent>(window, 'pointermove', (e) => {
     if (!grab || e.pointerId !== grab.id) return
+    // Sweeping sideways also winds the machine.
+    director.push(((e.clientX - grab.last) / window.innerWidth) * 7)
+    grab.last = e.clientX
+    grab.far = Math.max(grab.far, Math.hypot(e.clientX - grab.x, e.clientY - grab.y))
     director.peek.yaw = limit((-(e.clientX - grab.x) / window.innerWidth) * 1.4, 0.42)
     // A finger moving up or down is scrolling, so only a mouse tips the view.
     if (e.pointerType !== 'touch') director.peek.pitch = limit((-(e.clientY - grab.y) / window.innerHeight) * 0.6, 0.16)
   })
-  on(window, 'pointerup', letGo)
+  on<PointerEvent>(window, 'pointerup', (e) => {
+    // A press that never moved is a knock on the machine: the wheels jump and something rings.
+    if (grab && e.pointerId === grab.id && grab.far < 6) {
+      director.push(2.6)
+      sound.chime(NOTES[Math.floor(Math.random() * NOTES.length)], 0.5)
+    }
+    letGo()
+  })
   on(window, 'pointercancel', letGo)
   on(window, 'blur', letGo)
 
   on<PointerEvent>(window, 'pointerdown', (e) => {
     director.pointer.down = true
     const bare = !(e.target as Element | null)?.closest?.('[data-control]')
-    if (bare && e.button === 0 && get().phase === 'live') grab = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    if (bare && e.button === 0 && get().phase === 'live') grab = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, far: 0 }
     if (get().atlas && !(e.target as Element | null)?.closest?.('[data-control]')) set({ atlas: false })
   })
   // Scrolling is travelling, so the astrolabe folds away.

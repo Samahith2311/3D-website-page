@@ -105,6 +105,8 @@ class Director {
   /** The chapter the camera is on its way to. */
   bound: StopId | null = null
   private coast = 0
+  /** Spin given to the wheelwork by hand. */
+  private flick = 0
   /** Where a drag asks the view to turn, in radians, and where it has got to. Both return to zero on release. */
   readonly peek = { yaw: 0, pitch: 0 }
   private readonly view = { yaw: 0, pitch: 0 }
@@ -367,6 +369,12 @@ class Director {
     if (this.carry) this.carry = this.bound = null
   }
 
+  /** Sets the wheels turning by hand. Friction stops them again. */
+  push(by: number) {
+    if (get().reduced) return
+    this.flick = clamp(this.flick + by, -7, 7)
+  }
+
   toggle(id: PlanetId) {
     if (get().open === id) this.close()
     else {
@@ -404,6 +412,8 @@ class Director {
     this.since = running ? Math.max(0, this.since) + dt : -1
     this.runSpeed = damp(this.runSpeed, running ? (reduced ? 0.12 : 1) : 0, running ? 0.45 : 0.9, dt)
     this.run += this.runSpeed * dt
+    this.flick = damp(this.flick, 0, 1.1, dt)
+    this.crank += this.flick * dt
     this.crank += (reduced ? this.speed * 0.35 : this.coast) * dt * 1.6 + this.runSpeed * dt * 1.15
 
     if (phase === 'live') {

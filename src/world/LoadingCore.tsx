@@ -200,7 +200,8 @@ function build() {
   const drumR = 0.74
   const side = drumR * Math.tan(Math.PI / 10) * 2
   const facet: [number, number][] = Array.from({ length: 10 }, (_, i) => {
-    const a = (i + 0.5) * STEP
+    // Flat faces, not corners, must point at the window (90 degrees from the first corner).
+    const a = i * STEP
     const r = drumR / Math.cos(Math.PI / 10)
     return [Math.sin(a) * r, Math.cos(a) * r]
   })
@@ -316,15 +317,13 @@ export function LoadingCore({ onOpen }: { onOpen: () => void }) {
     const truth = progress * 100
     let shown = Math.min(truth, state.shown.step(truth, dt))
     if (truth >= 100 && shown > 99.6) shown = 100
+    // A drum turns only while every drum to its right passes from nine to zero.
     const ones = shown % 10
-    const roll = (v: number) => {
-      // A drum turns only while the one to its right passes from nine to zero.
-      const whole = Math.floor(v)
-      return whole + Math.max(0, (v - whole - 0.9) * 10)
-    }
-    core.drums[2].rotation.x = (shown >= 100 ? 0 : ones) * STEP
-    core.drums[1].rotation.x = (shown >= 100 ? 0 : roll((shown % 100) / 10)) * STEP
-    core.drums[0].rotation.x = roll(shown / 100) * STEP
+    const tens = Math.floor(shown / 10) % 10
+    const carry = Math.max(0, ones - 9)
+    core.drums[2].rotation.x = ones * STEP
+    core.drums[1].rotation.x = (tens + carry) * STEP
+    core.drums[0].rotation.x = (Math.floor(shown / 100) + (tens === 9 ? carry : 0)) * STEP
 
     // The train turns with progress. A slow drift shows it is alive during long jobs.
     if (!reduced) state.sun += dt * 0.09

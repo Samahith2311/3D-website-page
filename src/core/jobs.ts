@@ -12,12 +12,13 @@ export interface Job {
   weight: number
 }
 
-export const JOBS: readonly Job[] = [
+/** In clock order. The first three make the loading core itself possible. */
+export const JOBS = [
   { id: 'letters', label: 'Cutting small letters', weight: 60 },
-  { id: 'titles', label: 'Cutting the titles', weight: 60 },
-  { id: 'drawings', label: 'Unrolling the drawings', weight: 120 },
   { id: 'grime', label: 'Ageing the brass', weight: 90 },
   { id: 'rock', label: 'Breaking rock and ice', weight: 90 },
+  { id: 'titles', label: 'Cutting the titles', weight: 60 },
+  { id: 'drawings', label: 'Unrolling the drawings', weight: 120 },
   { id: 'frame', label: 'Raising the frame', weight: 260 },
   { id: 'wheels', label: 'Cutting the great wheels', weight: 320 },
   { id: 'worlds', label: 'Turning the planets', weight: 300 },
@@ -25,35 +26,41 @@ export const JOBS: readonly Job[] = [
   { id: 'assembly', label: 'Fitting the parts', weight: 300 },
   { id: 'shaders', label: 'Polishing', weight: 2600 },
   { id: 'light', label: 'Trimming the lamp', weight: 900 },
-]
+] as const satisfies readonly Job[]
+
+export type JobId = (typeof JOBS)[number]['id']
 
 const total = JOBS.reduce((a, j) => a + j.weight, 0)
-const done = new Set<string>()
+/** Finished share of each job, 0 to 1. */
+const share = JOBS.map(() => 0)
+const done = new Set<number>()
 const listeners = new Set<(index: number) => void>()
 
 /** Milliseconds each job really took, for tuning the weights. */
-export const timings: Record<string, number> = {}
+export const timings: Partial<Record<JobId, number>> = {}
 
-export const isDone = (index: number) => done.has(JOBS[index].id)
+export const isDone = (index: number) => done.has(index)
 
 export function onJobDone(fn: (index: number) => void) {
   listeners.add(fn)
   return () => void listeners.delete(fn)
 }
 
-const finished = () => JOBS.reduce((a, j) => a + (done.has(j.id) ? j.weight : 0), 0)
+const publish = () => set({ progress: done.size === JOBS.length ? 1 : JOBS.reduce((a, j, i) => a + share[i] * j.weight, 0) / total })
 
-/** Runs one job. `part` reports real partial progress from 0 to 1. */
-export async function run<T>(id: string, work: (part: (fraction: number) => void) => Promise<T> | T): Promise<T> {
+/** Runs one job. `part` reports real partial progress from 0 to 1. Jobs may overlap. */
+export async function run<T>(id: JobId, work: (part: (fraction: number) => void) => Promise<T> | T): Promise<T> {
   const index = JOBS.findIndex((j) => j.id === id)
-  const job = JOBS[index]
-  const base = finished()
-  set({ job: job.label, progress: base / total })
+  set({ job: JOBS[index].label })
   const t0 = performance.now()
-  const result = await work((f) => set({ progress: (base + job.weight * Math.min(1, f)) / total }))
+  const result = await work((f) => {
+    share[index] = Math.max(share[index], Math.min(1, f))
+    publish()
+  })
   timings[id] = Math.round(performance.now() - t0)
-  done.add(id)
-  set({ progress: finished() / total })
+  share[index] = 1
+  done.add(index)
+  publish()
   for (const fn of listeners) fn(index)
   return result
 }

@@ -37,7 +37,7 @@ export function measurePage() {
   if (Math.abs(width - page.width) < 0.5 && height === page.height && visible === seenHeight && page.stamp > 0) return
   seenHeight = visible
   const css = getComputedStyle(document.documentElement)
-  const { tall, below } = shape(director.aspect)
+  const { tall, below } = shape(director.aspect, height)
   const inset = (side: string) => parseFloat(css.getPropertyValue(`--inset-${side}`)) || 0
   Object.assign(page, {
     width,

@@ -15,14 +15,19 @@ ScrollTrigger.config({ ignoreMobileResize: true })
 /** Events that mean the visitor wants to move by hand. */
 const HANDS = ['wheel', 'touchstart', 'keydown'] as const
 
+/** Size of running text on a wide page. It stops shrinking at 17 pixels. */
+export const bodySize = (height: number) => clamp(height * 0.0262, 17, 30)
+
 /**
  * What a page of this shape asks for. A `tall` page carries its words under the picture, a wide one beside it.
  * `below` is the same choice for the labels of an open planet. They need less room, so they move later.
- * `lens` widens the view, so that a narrow page still holds the whole subject.
+ * `lens` widens the view, so that a narrow page still holds the whole subject. It also does so on a small page
+ * held sideways, where words take a bigger part of the width than they do on a desk.
  */
-export function shape(aspect: number) {
+export function shape(aspect: number, height: number) {
   const tall = aspect < 1.2 ? 1 : 0
-  return { tall, below: aspect < 0.92 ? 1 : 0, lens: Math.max(Math.pow(1.6 / aspect, 0.55), tall ? 1.5 : 1) }
+  const crowd = tall ? 1 : Math.max(1, bodySize(height) / (height * 0.0262) / aspect / 0.84)
+  return { tall, below: aspect < 0.92 ? 1 : 0, lens: Math.max(Math.pow(1.6 / aspect, 0.55), tall ? 1.5 : 1) * crowd }
 }
 
 /** Lens shift of the first view on a wide page. */
@@ -33,8 +38,8 @@ const FIRST = path.at(0, [])[POSE.wide]
  * and so take a bigger part of it. The machine then moves left until it ends where they begin.
  */
 function slide(v: readonly number[], aspect: number, height: number): [number, number] {
-  const { tall, lens } = shape(aspect)
-  const words = 30 + 15.5 * clamp(height * 0.0262, 17, 30)
+  const { tall, lens } = shape(aspect, height)
+  const words = 30 + 15.5 * bodySize(height)
   const need = 1 - (2 * (words + (0.41 * height) / lens)) / (height * aspect)
   const x = v[POSE.wide]
   const wide = x < 0 ? x * Math.max(1, need / FIRST) : x
@@ -408,7 +413,7 @@ class Director {
   private aim(dt: number, camera: PerspectiveCamera) {
     const v = this.pose
     const { open, reduced, pointing } = get()
-    const { below, lens } = shape(this.aspect)
+    const { below, lens } = shape(this.aspect, this.height)
 
     this.eye.set(v[0], v[1], v[2])
     this.look.set(v[3], v[4], v[5])
@@ -466,7 +471,7 @@ class Director {
   /** The camera a caption is laid out for: its own station, ignoring lean and open planets. */
   still(s: number, aspect: number) {
     const v = path.at(s, [])
-    const { tall, lens } = shape(aspect)
+    const { tall, lens } = shape(aspect, this.height)
     const half = Math.min(Math.tan(MathUtils.DEG2RAD * 42), Math.tan((v[POSE.fov] * MathUtils.DEG2RAD) / 2) * lens)
     const eye = new Vector3(v[0], v[1], v[2])
     const cam = new PerspectiveCamera()

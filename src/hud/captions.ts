@@ -1,6 +1,6 @@
 import { Group, Mesh, Quaternion, Vector3 } from 'three'
 import { controls } from '../core/controls'
-import { director } from '../core/director'
+import { bodySize, director } from '../core/director'
 import { clamp, damp, mix, smooth } from '../core/path'
 import { END_S, HEART_S, stay } from '../core/stations'
 import { get, type PlanetId } from '../core/store'
@@ -147,8 +147,8 @@ class Caption {
     const t = still.tall
     const small = Math.min(w, page.visible)
     const z: Sizes = {
-      name: mix(clamp(page.visible * 0.077, 40, 92), clamp(w * 0.118, 34, 66), t),
-      body: mix(clamp(page.visible * 0.0262, 17, 30), clamp(small * 0.0455, 16.5, 22), t),
+      name: mix(clamp(page.visible * 0.077, Math.min(40, w * 0.047), 92), clamp(w * 0.118, 34, 66), t),
+      body: mix(bodySize(page.visible), clamp(small * 0.0455, 16.5, 22), t),
       small: mix(clamp(page.visible * 0.0205, 16, 23), 17, t),
     }
     // A caption never runs off the page. It moves inward first, and only then gets smaller.

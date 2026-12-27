@@ -196,9 +196,19 @@ class Director {
         done()
       }
       let flight: gsap.core.Timeline | null = null
-      /** Nobody has to sit through the end of the flight: the first scroll or key takes over. */
+      const pace = (speed: number, duration: number) => flight && gsap.to(flight, { timeScale: speed, duration, ease: 'power1.out', overwrite: true })
+      const calm = gsap.delayedCall(0.5, () => pace(1, 0.8)).pause()
+      /**
+       * Nobody has to sit through the flight. Turning the wheel makes it faster for as long as the wheel turns,
+       * and near the end the first scroll or key takes over.
+       */
       const early = () => {
-        if (!flight || this.s < -0.8) return
+        if (!flight) return
+        if (this.s < -0.8) {
+          pace(2.6, 0.35)
+          calm.restart(true)
+          return
+        }
         flight.kill()
         gsap.to(this, { ignite: 1, duration: 0.8, ease: 'power1.out' })
         land()

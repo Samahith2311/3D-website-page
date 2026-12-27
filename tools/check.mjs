@@ -267,6 +267,14 @@ visit('early', {}, '?probe&tier=1', async (page, ok, live) => {
   await until(page, () => window.__orrery?.get().phase === 'unlocking', null, 30000)
   await page.mouse.move(640, 300)
   await record(page)
+  await until(page, () => window.__orrery.director.s > -2.3, null, 20000)
+  const start = Date.now()
+  while ((await state(page)).s < -1.1) {
+    await page.mouse.wheel(0, 100)
+    await wait(90)
+  }
+  const took = Date.now() - start
+  ok('scrolling during the flight makes it faster', took < 1900, `${took} ms, and about 2600 ms without scrolling`)
   await until(page, () => window.__orrery.director.s > -0.6, null, 20000)
   const { phase } = await state(page)
   // The first notch takes the controls, the second one moves.

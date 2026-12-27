@@ -1,4 +1,4 @@
-import { director } from './director'
+import { director, SHORTCUT } from './director'
 import { STOPS } from './stations'
 import { get, set, useOrrery, type StopId } from './store'
 import { sound } from '../sound/engine'
@@ -61,15 +61,27 @@ export function listen(): () => void {
     if (get().atlas && !(e.target as Element | null)?.closest?.('[data-control]')) set({ atlas: false })
   })
   // Scrolling is travelling, so the astrolabe folds away.
-  for (const e of ['wheel', 'touchmove']) on(window, e, () => get().atlas && set({ atlas: false }))
+  for (const e of ['wheel', 'touchmove']) on(window, e, () => (get().atlas || get().help) && set({ atlas: false, help: false }))
   on(window, 'pointerup', () => (director.pointer.down = false))
   on(window, 'pointercancel', () => (director.pointer.down = false))
   on(document.documentElement, 'pointerleave', () => (director.pointer.seen = false))
 
   on<KeyboardEvent>(window, 'keydown', (e) => {
-    if (e.key !== 'Escape') return
-    if (get().atlas) set({ atlas: false })
-    else director.close()
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === 'Escape') {
+      if (get().help) set({ help: false })
+      else if (get().atlas) set({ atlas: false })
+      else director.close()
+      return
+    }
+    if (get().phase !== 'live' || !SHORTCUT.test(e.key)) return
+    const here = STOPS.findIndex((s) => s.id === (director.bound ?? get().stop))
+    const go = (n: number) => STOPS[n] && director.travel(STOPS[n].id)
+    if (e.key === 'ArrowRight') go(here + 1)
+    else if (e.key === 'ArrowLeft') go(here - 1)
+    else if (/^[1-8]$/.test(e.key)) go(Number(e.key) - 1)
+    else if (e.key.toLowerCase() === 't') director.tour()
+    else set({ help: !get().help, atlas: false })
   })
 
   const named = (): StopId | null => STOPS.find((s) => s.id === location.hash.slice(1))?.id ?? null

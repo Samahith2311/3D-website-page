@@ -29,7 +29,8 @@ const VERTEX_BODY = /* glsl */ `
   #ifdef USE_INSTANCING
     partM = partM * mat3(instanceMatrix);
     vPartP *= length(instanceMatrix[0].xyz);
-    vSeed += fract(dot(instanceMatrix[3].xyz, vec3(.7313, .3771, .9137)));
+    // Taken from the index, so marks stay on a part when it moves.
+    vSeed += fract(float(gl_InstanceID) * .7313);
   #endif
   vPartX = partM[0];
   vPartY = partM[1];
@@ -62,12 +63,22 @@ const FRAGMENT_PARS = /* glsl */ `
          + texture2D(sheet, vPartP.zx * s + vSeed * 1.7) * w.y
          + texture2D(sheet, vPartP.xy * s + vSeed * 2.3) * w.z;
   }
+  vec4 nudged(sampler2D sheet, float s, vec3 d) {
+    vec3 w = abs(normalize(vPartN));
+    w *= w; w *= w;
+    w /= w.x + w.y + w.z;
+    vec3 p = vPartP + d;
+    return texture2D(sheet, p.yz * s + vSeed) * w.x
+         + texture2D(sheet, p.zx * s + vSeed * 1.7) * w.y
+         + texture2D(sheet, p.xy * s + vSeed * 2.3) * w.z;
+  }
 `
 
 const METAL_PARS = /* glsl */ `
+  uniform sampler2D tRock;
   uniform float uPatina, uTarnish, uGrain, uAniso, uSpot, uEdge;
   uniform int uFinish;
-  uniform vec3 uPatinaInk, uEdgeInk;
+  uniform vec3 uPatinaInk, uEdgeInk, uHeat;
 `
 
 const METAL_SURFACE = /* glsl */ `
@@ -86,6 +97,7 @@ const METAL_SURFACE = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, .9, pat);
   roughnessFactor = mix(roughnessFactor, .2, edge * uEdge);
   roughnessFactor = clamp(roughnessFactor, .08, 1.);
+  totalEmissiveRadiance += uHeat * (dirt * dirt * (.35 + 1.3 * gB.a * gA.a * 2.));
 `
 
 /** How the tool moved across the face. Highlights stretch across the grooves it left. */
@@ -128,6 +140,16 @@ const METAL_GRAIN = /* glsl */ `
   } else if (uFinish == 5) {
     across = vec2(0., 1.);
     streak = textureGrad(tGrime, vec2(q.x * uScale * .09, q.y * uScale * 3.7) + vSeed, vec2(qx.x * .09, qx.y * 3.7) * uScale, vec2(qy.x * .09, qy.y * 3.7) * uScale).b;
+  } else if (uFinish == 6) {
+    // Hammer marks: shallow bowls that overlap. Height differences across the screen give the slope.
+    vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
+    vec3 sx = cross(py, normal), sy = cross(normal, px);
+    float det = dot(px, sx);
+    vec3 ax = dFdx(vPartP), ay = dFdy(vPartP);
+    float h = wrapped(tRock, uSpot).g;
+    float hx = nudged(tRock, uSpot, ax).g - h, hy = nudged(tRock, uSpot, ay).g - h;
+    normal = normalize(abs(det) * normal - sign(det) * (hx * sx + hy * sy) * uGrain);
+    flatFace = 0.;
   } else flatFace = 0.;
   vec3 grainT = normalize(vPartX) * across.x + normalize(vPartY) * across.y;
   normal = normalize(normal + grainT * (streak - .5) * uGrain * flatFace);
@@ -165,7 +187,7 @@ const ENAMEL_BRDF = /* glsl */ `
   #endif
 `
 
-const FINISH = { plain: 0, turned: 1, sunray: 2, perlage: 3, stripes: 4, straight: 5 } as const
+const FINISH = { plain: 0, turned: 1, sunray: 2, perlage: 3, stripes: 4, straight: 5, hammered: 6 } as const
 export type Finish = keyof typeof FINISH
 
 export interface MetalSpec {
@@ -185,7 +207,8 @@ export interface MetalSpec {
   edgeInk?: ColorRepresentation
   /** Texture repeats per local unit. Small parts need a larger number. */
   scale?: number
-  envMapIntensity?: number
+  /** Light given off where the casting marks dirt, for steel that touches fire. */
+  heat?: Color
 }
 
 type Uniforms = Record<string, IUniform>
@@ -195,6 +218,8 @@ export function metal(spec: MetalSpec = {}): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({ color, metalness: 1, roughness: spec.roughness ?? 0.36, anisotropy: 0.5 })
   const uniforms: Uniforms = {
     tGrime: sheets.grime,
+    tRock: sheets.rock,
+    uHeat: { value: spec.heat ?? new Color(0, 0, 0) },
     uSeed: { value: 0 },
     uScale: { value: spec.scale ?? 0.11 },
     uPatina: { value: spec.patina ?? 0.35 },

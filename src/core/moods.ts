@@ -92,11 +92,11 @@ const STATES: readonly State[] = [
   },
   {
     hold: [-1.1, 1.5],
-    v: { ...base, lamp: 1.35, key: 3.4, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 1.5, ...from(v3(0.9, 0.35, -1)), env: 1.05, turn: 0.2, loupe: 0, haze: 1.25 },
+    v: { ...base, lamp: 1.35, key: 4.8, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 2, ...from(v3(0.9, 0.35, -1)), env: 1.25, turn: 0.2, loupe: 0, haze: 1.25 },
   },
   {
     hold: [2.15, 2.35],
-    v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.62, turn: 1.2, loupe: 0.4, haze: 0.5, shaft: 0.015 },
+    v: { ...base, key: 1.3, ...at(v3(110, 60, 90), v3(0, -30, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(-1, 0.2, -0.6)), env: 0.8, turn: 1.2, loupe: 0.4, haze: 0.5, shaft: 0.015 },
   },
   {
     // Beams reach out between the wheels before the visitor is inside.
@@ -154,7 +154,7 @@ const STATES: readonly State[] = [
   },
   {
     hold: [19.1, END_S],
-    v: { ...base, lamp: 2.1, key: 3, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 1.4, ...from(v3(0.9, 0.35, -1)), env: 1, turn: 6.5, loupe: 0, haze: 2.4 },
+    v: { ...base, lamp: 2.1, key: 4.2, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 1.9, ...from(v3(0.9, 0.35, -1)), env: 1.18, turn: 6.5, loupe: 0, haze: 2.4 },
   },
 ]
 

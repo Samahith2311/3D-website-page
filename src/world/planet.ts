@@ -1,8 +1,8 @@
-import { Group, MathUtils, Object3D, Vector3 } from 'three'
+import { BufferAttribute, Group, MathUtils, Object3D, Vector3, type BufferGeometry } from 'three'
 import { smooth } from '../core/path'
 import { director } from '../core/director'
 import { facing } from '../core/stations'
-import type { PlanetId } from '../core/store'
+import { get, type PlanetId } from '../core/store'
 import { along, centre, outward, place } from './layout'
 import { orbits } from './orbits'
 
@@ -14,11 +14,19 @@ export interface Stand {
   root: Group
   /** Origin at the middle of the planet. +Z looks at the visitor and +X is the visitor's right. */
   body: Group
-  /** Full detail, and the few simple shapes that stand in for it from far away. */
+  /** Full detail, and the few simple shapes that stand in for it on slow machines while it is small. */
   near: Group
   far: Group
   /** Moves the planet with its arm. Returns how far it is open, eased, 0 to 1. */
   pose(): number
+}
+
+/** A planet this small, in page pixels from its middle to its edge, may be shown as a stand-in. */
+const SMALL = 22
+
+/** Plain shapes carry no wear marks, but the materials ask for them. */
+export function unworn(g: BufferGeometry): BufferGeometry {
+  return g.setAttribute('aWear', new BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2))
 }
 
 const at = new Vector3()
@@ -44,7 +52,9 @@ export function stand(id: PlanetId): Stand {
       root.rotation.y = orbits[id]
       const v = director.pose
       at.copy(body.position).applyAxisAngle(Object3D.DEFAULT_UP, root.rotation.y)
-      const close = Math.hypot(at.x - v[0], at.y - v[1], at.z - v[2]) < 48
+      const away = Math.hypot(at.x - v[0], at.y - v[1], at.z - v[2])
+      const across = ((p.radius / away) * director.height) / (2 * Math.tan((director.fov * MathUtils.DEG2RAD) / 2))
+      const close = get().tier > 1 || across > (near.visible ? SMALL * 0.9 : SMALL)
       near.visible = close
       far.visible = !close
       const { t, id: open } = director.open

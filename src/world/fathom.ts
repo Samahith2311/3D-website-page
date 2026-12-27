@@ -10,7 +10,7 @@ import { plate, put, sweep, turn, weld, type Pt } from '../forge/solid'
 import type { Chapter, Plan } from './chapter'
 import { fit, fitMany } from './fit'
 import { place } from './layout'
-import { anchor, stand } from './planet'
+import { anchor, stand, unworn } from './planet'
 
 /** Fathom: a sea of thirty-one enamel discs. Each is lifted by its own cam on one shaft, a little after its neighbour. */
 
@@ -157,7 +157,7 @@ function assemble(): Chapter {
   fit(ship, parts.hull, bright, { cast: false })
   fit(ship, parts.sails, enamel({ rim: 0, scale: 0.9, mottle: 0.3, clearcoat: 0.2, roughness: 0.6 }), { cast: false })
 
-  far.add(new Mesh(new SphereGeometry(R, 28, 18), stock.black()))
+  far.add(new Mesh(unworn(new SphereGeometry(R, 28, 18)), enamel({ color: '#3f8a7b', rim: 0, mottle: 0.35, scale: 0.34, roughness: 0.24, clearcoat: 1 })))
 
   const leftDisc = anchor('fathom', globe, -2, 1.9, 0.4)
   const shaftEnd = anchor('fathom', globe, R + 0.8, 0.1, 0.1)

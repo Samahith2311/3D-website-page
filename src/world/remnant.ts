@@ -1,4 +1,4 @@
-import { BufferAttribute, Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three'
+import { Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three'
 import { clamp, smooth } from '../core/path'
 import { director } from '../core/director'
 import { END_S, LOAD_START } from '../core/stations'
@@ -11,7 +11,7 @@ import { plate, put, sweep, turn, weld } from '../forge/solid'
 import type { Chapter, Plan } from './chapter'
 import { fit, fitMany } from './fit'
 import { place } from './layout'
-import { anchor, stand } from './planet'
+import { anchor, stand, unworn } from './planet'
 
 /**
  * Remnant: a painted globe that broke when its mainspring snapped.
@@ -147,10 +147,7 @@ function assemble(): Chapter {
   const dust = [fitMany(near, parts.chip, plain, blank, { cast: false }), fitMany(near, parts.chip2, plain, blank, { cast: false })]
   for (const d of dust) d.frustumCulled = false
 
-  // The stand-in is a bare sphere, so it needs wear marks of its own.
-  const whole = new SphereGeometry(R * 0.98, 24, 16)
-  whole.setAttribute('aWear', new BufferAttribute(new Float32Array(whole.getAttribute('position').count * 2), 2))
-  far.add(new Mesh(whole, enamel({ map: 0.105, mapInk: '#3f7a6c', rim: 0, scale: 0.24 })))
+  far.add(new Mesh(unworn(new SphereGeometry(R * 0.98, 24, 16)), enamel({ map: 0.105, mapInk: '#3f7a6c', rim: 0, scale: 0.24 })))
 
   const shellAt = anchor('remnant', near, 0, 0, 0)
   anchor('remnant', globe, -0.98, 0.35, 1.05)

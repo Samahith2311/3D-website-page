@@ -27,6 +27,9 @@ export interface OrreryState {
   hot: string | null
   focus: string | null
   atlas: boolean
+  /** The machine is showing itself round. */
+  tour: boolean
+  help: boolean
 }
 
 export const useOrrery = create<OrreryState>(() => ({
@@ -43,6 +46,8 @@ export const useOrrery = create<OrreryState>(() => ({
   hot: null,
   focus: null,
   atlas: false,
+  tour: false,
+  help: false,
 }))
 
 export const get = useOrrery.getState

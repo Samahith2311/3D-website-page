@@ -5,7 +5,7 @@ import { centre, place } from '../world/layout'
 import { scoreMoods } from './moods'
 import { placeAt, scrollFor } from './pace'
 import { clamp, damp, mix, Spring } from './path'
-import { END_S, HEART_S, LOAD_END, LOAD_START, path, POSE, RESTS, stay, stop, stopAt } from './stations'
+import { STOPS, END_S, HEART_S, LOAD_END, LOAD_START, path, POSE, RESTS, stay, stop, stopAt } from './stations'
 import { get, set, useOrrery, type PlanetId, type StopId } from './store'
 import { sound } from '../sound/engine'
 
@@ -14,6 +14,7 @@ ScrollTrigger.config({ ignoreMobileResize: true })
 
 /** Events that mean the visitor wants to move by hand. */
 const HANDS = ['wheel', 'touchstart', 'keydown'] as const
+export const SHORTCUT = /^([1-8thTH?]|ArrowLeft|ArrowRight)$/
 
 /** Size of running text on a wide page. It stops shrinking at 17 pixels. */
 export const bodySize = (height: number) => clamp(height * 0.0262, 17, 30)
@@ -159,7 +160,13 @@ class Director {
       this.place(s)
     }
     window.addEventListener('resize', resize)
-    const interrupt = () => this.drop()
+    const interrupt = (e: Event) => {
+      // The tour button and the shortcut keys say for themselves what happens next.
+      if (e.type !== 'wheel' && (e.target as Element | null)?.closest?.('[data-control="tour"]')) return
+      if (e instanceof KeyboardEvent && SHORTCUT.test(e.key)) return
+      this.endTour()
+      this.drop()
+    }
     for (const e of HANDS) window.addEventListener(e, interrupt, { passive: true })
     return () => {
       window.removeEventListener('resize', resize)
@@ -285,6 +292,7 @@ class Director {
   travel(id: StopId, then?: () => void) {
     const { phase, reduced } = get()
     if (phase !== 'live') return
+    this.endTour()
     const s = stop(id).s
     const far = Math.abs(this.s - s)
     if (!then && !this.trip && far < 0.05) return
@@ -317,6 +325,7 @@ class Director {
   /** The lever has been pulled: the machine starts, the last screens unlock, and the page scrolls out by itself. */
   start() {
     if (get().running) return
+    this.endTour()
     set({ running: true })
     sound.clunk(1)
     sound.toll()
@@ -369,6 +378,37 @@ class Director {
     if (this.carry) this.carry = this.bound = null
   }
 
+  private next: gsap.core.Tween | null = null
+
+  /** Carries the visitor from chapter to chapter, waiting at each. Any scroll or key takes back control. */
+  tour() {
+    if (get().tour) return this.endTour()
+    if (get().phase !== 'live' || get().running) return
+    set({ help: false, atlas: false, open: null })
+    let wait = 0.1
+    if (this.target > HEART_S - 0.3) {
+      this.travel('arrival')
+      wait = 2.5
+    }
+    set({ tour: true })
+    const step = () => {
+      const to = STOPS.find((s) => s.s > this.target + 0.3 && s.s <= HEART_S)
+      if (!to) return void this.endTour()
+      const seconds = Math.min(7, 2.5 + (to.s - this.target))
+      this.carryTo(to.s, seconds)
+      this.next = gsap.delayedCall(seconds + 3.5, step)
+    }
+    this.next = gsap.delayedCall(wait, step)
+  }
+
+  endTour() {
+    if (!get().tour) return
+    this.next?.kill()
+    this.next = null
+    set({ tour: false })
+    this.drop()
+  }
+
   /** Sets the wheels turning by hand. Friction stops them again. */
   push(by: number) {
     if (get().reduced) return
@@ -386,6 +426,7 @@ class Director {
   }
 
   toggle(id: PlanetId) {
+    this.endTour()
     if (get().open === id) this.close()
     else {
       this.open.id = id

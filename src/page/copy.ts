@@ -89,6 +89,12 @@ export const COPY = {
   },
   sound: { on: 'Turn sound off', off: 'Turn sound on' },
   atlas: 'Chapters',
+  tour: { on: 'Stop', off: 'Tour' },
+  help: {
+    on: 'Close',
+    off: 'Help',
+    lines: ['Scroll or swipe to travel', 'Drag to look around', 'Tap empty space to knock', 'Drag a planet to turn it', 'Arrow keys change chapter', 'Keys 1 to 8 jump there', 'T starts the tour'],
+  },
 } as const
 
 export const NAMES: Record<StopId, string> = {

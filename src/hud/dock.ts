@@ -15,6 +15,8 @@ const TOUR = [COPY.tour.off, COPY.tour.on]
 const HELP = [COPY.help.off, COPY.help.on]
 const CARD = 6
 const LINE = 1.75
+/** The first lines of the card work with a finger. The rest are about keys. */
+const BY_TOUCH = 4
 const GAP = 0.7
 
 export const dockSteps = [() => void cutPlaque(TOUR), () => void cutPlaque(HELP), ...COPY.help.lines.map((text) => () => void cutLetters({ text, face: 'router', wrap: Infinity }))]
@@ -30,12 +32,17 @@ export function dock() {
   const widest = Math.max(...lines.map((l) => l.width))
   const shade = veil(0.94)
   shade.mesh.position.z = -0.4
-  shade.mesh.scale.set(widest * 1.15, lines.length * LINE * 1.2, 1)
-  card.add(shade.mesh)
-  lines.forEach((l, i) => {
-    l.mesh.position.set(-l.width / 2, ((lines.length - 1) / 2 - i) * LINE, 0)
-    card.add(l.mesh)
-  })
+  card.add(shade.mesh, ...lines.map((l) => l.mesh))
+  let rows = 0
+  const lay = (count: number) => {
+    if (count === rows) return
+    rows = count
+    shade.mesh.scale.set(widest * 1.15, count * LINE * 1.2, 1)
+    lines.forEach((l, i) => {
+      l.mesh.visible = i < count
+      l.mesh.position.set(-l.width / 2, ((count - 1) / 2 - i) * LINE, 0)
+    })
+  }
   root.add(card)
   onHud(root)
 
@@ -68,6 +75,7 @@ export function dock() {
       card.visible = open > 0.01
       shade.raise(open)
       if (!card.visible) return
+      lay(get().pointing === 'touch' ? BY_TOUCH : lines.length)
       const size = Math.min(mix(20, 17, tall), (width * 0.9) / widest)
       hang(at, width / 2, visible / 2, CARD)
       card.position.copy(at)

@@ -8,9 +8,10 @@ import { heart as movement } from './heart'
 import { lantern } from './lantern'
 import { remnant } from './remnant'
 import { rime } from './rime'
+import { sky } from './sky'
 
 /** Everything that is built while the loading core turns, grouped by the job that builds it. */
 export const frame: readonly Plan[] = [cage, lantern]
 export const wheels: readonly Plan[] = [cathedral]
 export const worlds: readonly Plan[] = [cinder, rime, fathom, carillon, remnant]
-export const heart: readonly Plan[] = [movement]
+export const heart: readonly Plan[] = [movement, sky]

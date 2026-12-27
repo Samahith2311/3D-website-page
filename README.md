@@ -68,7 +68,7 @@ Production build, full quality, 1920 x 1080, Chrome on Windows 11 with an RTX 40
 | | |
 |---|---|
 | Frame rate over the whole journey | 144 frames per second, which is the limit of that screen |
-| Slowest single frame | 15.5 ms |
+| Slowest single frame | Between 8 and 16 ms, depending on the run |
 | Frame rate with the limit switched off | 190 to 270 at the chapter stops |
 | First picture | 1.0 s |
 | Everything ready | 2.2 s |
@@ -91,7 +91,7 @@ Production build, full quality, 1920 x 1080, Chrome on Windows 11 with an RTX 40
 - The compressed code is 640 kB, more than the 500 kB in the plan. The first and last view also draw more than planned, about 480 and 510 calls and more than two million triangles. The graphics card above does not mind. Weaker ones may drop to a lower quality there.
 - On the lowest quality there are no light beams, so the Gear Cathedral loses much of its mood.
 - Between Carillon and Remnant the picture is dark for a moment while the light moves on.
-- On a very small phone held sideways, the name of the last chapter crosses the constellation, and one button touches the machine.
+- In the last chapter on a small phone, some words stand in front of the machine: one button when the phone is held sideways, the name of the chapter when it is held upright. They stay readable.
 - Rime's ice bends a flat picture of the movement inside, and does not trace light through the glass. From a steep angle that can be seen.
 - Leaving Remnant is the fastest turn of the journey. People who get motion sick should switch on "reduce motion". The page has no switch of its own for it.
 

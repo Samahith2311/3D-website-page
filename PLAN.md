@@ -226,7 +226,7 @@ All instruments hang in front of the lens in the same scene. They are drawn afte
 
 Input: wheel, trackpad, touch and scroll keys move the crank. Tab reaches every control in reading order, and focus on a planet or on the lever brings the camera there. Escape closes a planet. The address bar keeps the chapter (`#heart`), so links work.
 
-Page shapes: below a width to height ratio of 1.2 words stand under the picture, above it beside the picture. Labels change at 0.92, because they need less room.
+Page shapes: below a width to height ratio of 1.2 words stand under the picture, above it beside the picture. Labels change at 0.92, because they need less room. On a small phone held sideways words keep their size and so take more of the page, and the lens opens by up to a third to leave them room.
 
 If WebGL 2 is missing or refused, the same text becomes a plain readable page with a message on how to turn hardware acceleration on. The same page appears when the browser would have to draw without a graphics card, with a link that opens the machine anyway.
 
@@ -255,7 +255,7 @@ Target: 60 FPS at 1920 x 1080 on an RTX 4060 Laptop GPU. Measured on that card w
 
 | Budget | Limit | Measured |
 |---|---|---|
-| Frame rate over the whole journey | 60 | 144, the limit of the screen. Slowest single frame 15.5 ms |
+| Frame rate over the whole journey | 60 | 144, the limit of the screen. Slowest single frame between 8 and 16 ms, depending on the run |
 | Frame rate at the chapter stops, limit switched off | none set | 190 to 270 |
 | Draw calls in one frame, all passes together | 260 | 134 to 256 in the chapters, 352 at the outside view, 477 and 512 in the first and last view. **Over budget there** |
 | Triangles in one frame, all passes together | 1.6 million | 0.7 to 1.7 million, 2.2 and 2.4 million in the first and last view. **Over budget there** |

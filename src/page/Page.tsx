@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type PointerEvent, type ReactNode } fro
 import { controls } from '../core/controls'
 import { director } from '../core/director'
 import { listen } from '../core/input'
+import { scrollFor } from '../core/pace'
 import { stop } from '../core/stations'
 import { get, set, useOrrery, type PlanetId, type StopId } from '../core/store'
 import { sound } from '../sound/engine'
@@ -65,7 +66,7 @@ function Part({ id, children, press, home, reach, echo, round, pressed, expanded
 
 function Section({ id, children }: { id: StopId; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-name`} style={{ top: `calc(var(--unit, 100vh) * ${stop(id).s})` }}>
+    <section id={id} aria-labelledby={`${id}-name`} style={{ top: `calc(var(--unit, 100vh) * ${scrollFor(stop(id).s)})` }}>
       {children}
     </section>
   )

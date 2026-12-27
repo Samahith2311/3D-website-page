@@ -4,7 +4,8 @@ import { Track, type TrackKey } from './path'
 import type { PlanetId, StopId } from './store'
 
 /**
- * The camera path. `s` is scroll, measured in screens. Negative values are the loading core and the flight out of it.
+ * The camera path. One step of `s` is about one screen of scroll, and more where the camera turns fast (see pace.ts).
+ * Negative values are the loading core and the flight out of it.
  *
  * Each key stores: position, look target, vertical field of view, roll, lens shift for wide and tall screens,
  * focus distance, depth that stays sharp, and blur strength.

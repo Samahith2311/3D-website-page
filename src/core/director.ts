@@ -3,6 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { centre, place } from '../world/layout'
 import { scoreMoods } from './moods'
+import { placeAt, scrollFor } from './pace'
 import { clamp, damp, mix, smooth, Spring } from './path'
 import { END_S, HEART_S, LOAD_END, LOAD_START, path, POSE, RESTS, stay, stop, stopAt } from './stations'
 import { get, set, useOrrery, type PlanetId, type StopId } from './store'
@@ -21,7 +22,7 @@ const HANDS = ['wheel', 'touchstart', 'keydown'] as const
  * One paused GSAP timeline holds lights, haze and captions, and is moved to `s` every frame.
  */
 class Director {
-  /** Where the camera is, in screens of scroll, and how fast it moves. */
+  /** Where the camera is on the path, and how fast it moves. */
   s = LOAD_START
   speed = 0
   /** Turn of the main drive in radians. Follows scroll, then coasts. */
@@ -109,7 +110,7 @@ class Director {
       start: 'top top',
       end: 'bottom bottom',
       onUpdate: (self) => {
-        this.target = self.scroll() / this.unit
+        this.target = placeAt(self.scroll() / this.unit)
       },
     })
     let width = window.innerWidth
@@ -140,12 +141,12 @@ class Director {
     const live = get().phase === 'live'
     // Sections of the readable page sit at the scroll position of their chapter.
     this.track.style.setProperty('--unit', `${this.unit}px`)
-    this.track.style.height = live ? `${Math.ceil(this.maxS * this.unit + window.innerHeight)}px` : '100%'
+    this.track.style.height = live ? `${Math.ceil(scrollFor(this.maxS) * this.unit + window.innerHeight)}px` : '100%'
     ScrollTrigger.refresh()
   }
 
   private place(s: number) {
-    window.scrollTo(0, s * this.unit)
+    window.scrollTo(0, scrollFor(s) * this.unit)
     this.target = s
     ScrollTrigger.update()
   }
@@ -285,7 +286,7 @@ class Director {
     }
     const y = { v: window.scrollY }
     this.carry = gsap.to(y, {
-      v: s * this.unit,
+      v: scrollFor(s) * this.unit,
       duration: seconds,
       ease: 'power1.inOut',
       onUpdate: () => window.scrollTo(0, y.v),

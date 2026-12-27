@@ -195,7 +195,7 @@ function assemble(): Chapter {
   const ember = new Mesh(new SphereGeometry(R, 20, 14), melt)
   far.add(ember)
 
-  anchor('cinder', spin, 0, 0, 0)
+  const crustAt = anchor('cinder', spin, 0, 0, 0)
   anchor('cinder', tilt, -R * 0.74, R * 0.74, 0.3)
   anchor('cinder', tilt, 0.5, -0.4, R * 0.7)
   anchor('cinder', governor, 0.5, 0.9, 0)
@@ -209,6 +209,8 @@ function assemble(): Chapter {
   const heat = knobs(crust).uHeat.value as Color
   let shown = -1
   let speed = 0
+  let named = 0
+  const wanted = new Vector3()
 
   const spread = (mesh: InstancedMesh, k: number, by: number) => {
     turns.forEach((t, i) => {
@@ -229,6 +231,12 @@ function assemble(): Chapter {
       if (!near.visible) return
       spin.rotation.y = 0.42 + director.crank * 0.22
       if (k !== shown) {
+        // The label belongs to the plate that is up and to the right when the visitor opens the planet.
+        if (shown <= 0) {
+          wanted.set(0.7, 0.55, 0.45).applyAxisAngle(Y, -spin.rotation.y)
+          named = out.reduce((best, d, i) => (d.dot(wanted) > out[best].dot(wanted) ? i : best), 0)
+        }
+        crustAt.position.copy(out[named]).multiplyScalar(R * 1.02 + k * 1.55)
         shown = k
         spread(plates, k, 1.55)
         spread(pins, k, 1.55)

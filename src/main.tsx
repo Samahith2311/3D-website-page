@@ -1,20 +1,19 @@
 import { createRoot } from 'react-dom/client'
-import { canDraw } from './page/support'
 import './styles.css'
 
 const root = createRoot(document.getElementById('root')!)
+const asked = new URLSearchParams(location.search)
 
 async function open() {
-  if (canDraw()) {
-    const { default: App } = await import('./App')
-    root.render(<App />)
-    // Used by tools/shoot.mjs and tools/probe.mjs to hold the camera still and read timings.
-    if (new URLSearchParams(location.search).has('probe')) await import('./core/probe')
-  } else {
+  if (!('WebGL2RenderingContext' in window) || asked.has('nowebgl')) {
     const { Reader } = await import('./page/Reader')
-    document.documentElement.classList.add('plain')
     root.render(<Reader />)
+    return
   }
+  const { default: App } = await import('./App')
+  root.render(<App />)
+  // Used by tools/shoot.mjs and tools/probe.mjs to hold the camera still and read timings.
+  if (asked.has('probe')) await import('./core/probe')
 }
 
 void open()

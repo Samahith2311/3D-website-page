@@ -1,10 +1,12 @@
 import '@fontsource/bona-nova/700.css'
 import '@fontsource/national-park/400.css'
 import '@fontsource/national-park/600.css'
+import { useEffect } from 'react'
 import { COPY, PLANETS } from './copy'
 
 /** Shown when the browser cannot draw the scene. The same words, set as a plain page. */
 export function Reader() {
+  useEffect(() => document.documentElement.classList.add('plain'), [])
   return (
     <main className="reader">
       <h1>{COPY.title}</h1>

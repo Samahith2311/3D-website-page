@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber'
-import { Suspense } from 'react'
+import { Component, lazy, Suspense, type ReactNode } from 'react'
 import { firstTier, PIXELS } from './core/quality'
 import { set, useOrrery } from './core/store'
 import { Page } from './page/Page'
@@ -7,11 +7,29 @@ import { PostFX } from './post/PostFX'
 import { Studio } from './world/Studio'
 import { World } from './world/World'
 
+const Reader = lazy(() => import('./page/Reader').then((m) => ({ default: m.Reader })))
+
+/** If the browser refuses to open a WebGL 2 context, or the scene breaks, the same words are shown as a plain page. */
+class OrRead extends Component<{ children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <Suspense fallback={null}>
+        <Reader />
+      </Suspense>
+    )
+  }
+}
+
 export default function App() {
   const tier = useOrrery((s) => s.tier)
   const dpr = Math.min(window.devicePixelRatio, PIXELS[tier])
   return (
-    <>
+    <OrRead>
       <div className="stage" aria-hidden="true">
         <Canvas
           flat
@@ -22,6 +40,8 @@ export default function App() {
           onCreated={({ gl }) => {
             gl.setClearColor(0x000000, 1)
             set({ tier: firstTier(gl.getContext()) })
+            // A restarted graphics driver has lost every baked sheet. The address holds the chapter, so nothing else is.
+            gl.domElement.addEventListener('webglcontextrestored', () => location.reload())
           }}
         >
           <Suspense fallback={null}>
@@ -32,6 +52,6 @@ export default function App() {
         </Canvas>
       </div>
       <Page />
-    </>
+    </OrRead>
   )
 }

@@ -1,6 +1,7 @@
-import { HalfFloatType, PerspectiveCamera, WebGLRenderTarget, type Scene, type WebGLRenderer } from 'three'
+import { HalfFloatType, PerspectiveCamera, WebGLRenderTarget, type Object3D, type Scene, type WebGLRenderer } from 'three'
 import { frame, inSlices, run } from '../core/jobs'
 import { bakeGrime, bakeRock } from '../finish/textures'
+import { buildStudio } from '../hud/studio'
 import { loadFace } from '../type/face'
 import { clearCastings } from '../type/inscription'
 import type { Chapter, Plan } from './chapter'
@@ -15,11 +16,19 @@ export async function prepare({ gl }: Site) {
   await run('letters', (part) => loadFace('router', part))
   await run('grime', () => bakeGrime(gl))
   await run('rock', () => bakeRock(gl))
+  buildStudio(gl)
 }
 
 /** The other nine. Returns every chapter, built, compiled and drawn once. */
 export async function build({ gl, scene }: Site, add: (c: Chapter) => void): Promise<Chapter[]> {
-  const [, plans] = await Promise.all([run('titles', (part) => loadFace('burin', part)), run('drawings', () => import('./plans'))])
+  const drawings = run('drawings', () => import('./plans'))
+  const titles = run('titles', async (part) => {
+    await loadFace('burin', (f) => part(f * 0.15))
+    const steps = (await drawings).titles.flatMap((p) => p.steps)
+    await inSlices(steps, (f) => part(0.15 + 0.85 * f))
+  })
+  const plans = await drawings
+  await titles
 
   const cast = async (id: 'frame' | 'wheels' | 'worlds' | 'heart', list: readonly Plan[]) => {
     const steps = list.flatMap((p) => p.steps)
@@ -30,7 +39,7 @@ export async function build({ gl, scene }: Site, add: (c: Chapter) => void): Pro
   await cast('worlds', plans.worlds)
   await cast('heart', plans.heart)
 
-  const all = [...plans.frame, ...plans.wheels, ...plans.worlds, ...plans.heart]
+  const all = [...plans.frame, ...plans.wheels, ...plans.worlds, ...plans.heart, ...plans.titles]
   const chapters: Chapter[] = []
   await run('assembly', (part) =>
     inSlices(
@@ -63,11 +72,16 @@ export async function build({ gl, scene }: Site, add: (c: Chapter) => void): Pro
   await run('light', async (part) => {
     for (let i = 0; i < chapters.length; i++) {
       const { root } = chapters[i]
-      const culled: { frustumCulled: boolean }[] = []
+      const culled: Object3D[] = []
+      const hidden: Object3D[] = []
       root.traverse((o) => {
         if (o.frustumCulled) {
           o.frustumCulled = false
           culled.push(o)
+        }
+        if (!o.visible) {
+          o.visible = true
+          hidden.push(o)
         }
       })
       root.visible = true
@@ -77,6 +91,7 @@ export async function build({ gl, scene }: Site, add: (c: Chapter) => void): Pro
       gl.setRenderTarget(null)
       root.visible = false
       for (const o of culled) o.frustumCulled = true
+      for (const o of hidden) o.visible = false
       part((i + 1) / chapters.length)
       await frame()
     }

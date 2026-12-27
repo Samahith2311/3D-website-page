@@ -454,7 +454,7 @@ function assemble(): Chapter {
   const plateSteel = metal({ color: '#26282a', finish: 'perlage', patina: 0.05, tarnish: 0.3, roughness: 0.42, spot: 1, grain: 0.06, anisotropy: 0.4, scale: 0.06, edgeInk: '#8d816a' })
   const inkSteel = metal({ color: '#15161a', patina: 0, tarnish: 0, edge: 0, roughness: 0.6 })
   const face = enamel({ rim: 0, crackle: 0.6, mottle: 0.3, scale: 0.12 })
-  const lettering = enamel({ rim: 1, glow: 0.1, scale: 0.22, mottle: 0.16, crackle: 0.25 })
+  const lettering = enamel({ rim: 1, glow: 0.2, scale: 0.22, mottle: 0.16, crackle: 0.25 })
   const green = enamel({ color: HEX.verdigris, rim: 0, mottle: 0.5, crackle: 0.5, scale: 0.5 })
 
   // Cage

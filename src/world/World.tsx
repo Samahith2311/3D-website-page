@@ -4,6 +4,8 @@ import { controls } from '../core/controls'
 import { director } from '../core/director'
 import { Monitor } from '../core/quality'
 import { get, set } from '../core/store'
+import { front, type Front } from '../hud/front'
+import { measurePage } from '../hud/lens'
 import { sound } from '../sound/engine'
 import type { PerspectiveCamera } from 'three'
 import { build, prepare } from './boot'
@@ -16,6 +18,8 @@ export function World() {
   const scene = useThree((s) => s.scene)
   const [core, setCore] = useState(false)
   const chapters = useRef<Chapter[]>([])
+  const lens = useRef<Front | null>(null)
+  const turned = useRef(0)
   const begun = useRef(false)
   const ready = useRef(false)
   const [monitor] = useState(() => new Monitor())
@@ -27,6 +31,8 @@ export function World() {
     void (async () => {
       try {
         await prepare(site)
+        lens.current = front()
+        scene.add(lens.current.root)
         setCore(true)
         chapters.current = await build(site, (c) => scene.add(c.root))
         ready.current = true
@@ -39,8 +45,10 @@ export function World() {
 
   useFrame(({ clock, camera, size }, dt) => {
     const step = Math.min(dt, 0.05)
+    const time = clock.elapsedTime
+    measurePage()
+    lens.current?.update(step, time)
     if (ready.current) {
-      const time = clock.elapsedTime
       // The machine is hidden by darkness until the lamp is lit, so it is not drawn before that.
       const lit = director.ignite > 0
       for (const c of chapters.current) {
@@ -49,6 +57,12 @@ export function World() {
       }
     }
     controls.update(camera as PerspectiveCamera, size.width, size.height)
+    // One tooth of the crank for every fourteenth of a screen.
+    turned.current += Math.abs(director.speed) * step * 14
+    if (turned.current >= 1) {
+      turned.current %= 1
+      sound.tick(Math.min(1, Math.abs(director.speed) * 0.5))
+    }
     sound.follow(director.speed * 1.4 + director.runSpeed * 1.2, director.s > 2.8 && director.s < 6 ? 1 : 0.15)
     if (get().phase === 'live') monitor.sample(dt)
   })

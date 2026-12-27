@@ -18,6 +18,10 @@ interface PartProps {
   press: () => void
   /** Chapter to visit when this control takes keyboard focus. */
   home?: StopId
+  /** Anything else that must happen before a focused control can be seen. */
+  reach?: () => void
+  /** A second, larger target for something that already has a named button. */
+  echo?: boolean
   round?: boolean
   pressed?: boolean
   expanded?: boolean
@@ -25,7 +29,7 @@ interface PartProps {
   drag?: (e: PointerEvent<HTMLButtonElement>) => void
 }
 
-function Part({ id, children, press, home, round, pressed, expanded, current, drag }: PartProps) {
+function Part({ id, children, press, home, reach, echo, round, pressed, expanded, current, drag }: PartProps) {
   const ref = useCallback((el: HTMLButtonElement | null) => controls.button(id, el), [id])
   return (
     <button
@@ -34,6 +38,8 @@ function Part({ id, children, press, home, round, pressed, expanded, current, dr
       className={`part${round ? ' round' : ''}${drag ? ' drag' : ''}`}
       data-control={id}
       data-live="false"
+      aria-hidden={echo}
+      tabIndex={echo ? -1 : undefined}
       aria-pressed={pressed}
       aria-expanded={expanded}
       aria-current={current ? 'step' : undefined}
@@ -47,6 +53,7 @@ function Part({ id, children, press, home, round, pressed, expanded, current, dr
         if (!e.currentTarget.matches(':focus-visible')) return
         set({ focus: id })
         if (home && get().stop !== home) director.travel(home)
+        reach?.()
       }}
       onBlur={() => get().focus === id && set({ focus: null })}
       onClick={press}
@@ -69,6 +76,9 @@ function Planet({ id }: { id: PlanetId }) {
   const c = PLANETS[id]
   return (
     <Section id={id}>
+      <Part id={`globe:${id}`} echo round press={() => (sound.press(), director.toggle(id))}>
+        {c.name}
+      </Part>
       <h2 className="said" id={`${id}-name`}>
         {c.name}
       </h2>
@@ -153,12 +163,12 @@ export function Page() {
         <p className="said">{COPY.stopped}</p>
       </Section>
 
-      <nav aria-label="Chapters">
+      <nav aria-label="Chapters" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && get().focus?.startsWith('go:') && set({ atlas: false })}>
         <Part id="atlas" round expanded={atlas} press={() => (sound.press(), set({ atlas: !atlas }))}>
           {atlas ? COPY.atlas.close : COPY.atlas.open}
         </Part>
         {(Object.keys(NAMES) as StopId[]).map((id) => (
-          <Part key={id} id={`go:${id}`} current={now === id} press={() => (sound.press(), set({ atlas: false }), director.travel(id))}>
+          <Part key={id} id={`go:${id}`} current={now === id} reach={() => set({ atlas: true })} press={() => (sound.press(), set({ atlas: false }), director.travel(id))}>
             {NAMES[id]}
           </Part>
         ))}
@@ -193,11 +203,11 @@ export function Page() {
           <p className="said" role="status">
             {running ? `${COPY.finale.name}. ${COPY.finale.line}` : ''}
           </p>
-          <Part id="halt" press={() => (sound.press(), director.halt())}>
-            {COPY.finale.stop}
-          </Part>
-          <Part id="again" press={() => (sound.press(), director.travel('arrival'))}>
+          <Part id="again" reach={() => director.toEnd()} press={() => (sound.press(), director.travel('arrival'))}>
             {COPY.finale.back}
+          </Part>
+          <Part id="halt" reach={() => director.toEnd()} press={() => (sound.press(), director.halt())}>
+            {COPY.finale.stop}
           </Part>
         </div>
       </Section>

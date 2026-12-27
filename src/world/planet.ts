@@ -40,7 +40,8 @@ export function stand(id: PlanetId): Stand {
   const swing = facing(id) * MathUtils.DEG2RAD
   const dir = along(p.azimuth).multiplyScalar(Math.cos(swing)).addScaledVector(outward(p.azimuth), Math.sin(swing))
   body.position.copy(centre(p))
-  body.rotation.y = Math.atan2(dir.x, dir.z)
+  const rest = Math.atan2(dir.x, dir.z)
+  body.rotation.y = rest
   body.add(near, far)
   root.add(body)
   return {
@@ -50,6 +51,7 @@ export function stand(id: PlanetId): Stand {
     far,
     pose() {
       root.rotation.y = orbits[id]
+      body.rotation.y = rest + director.turned[id]
       const v = director.pose
       at.copy(body.position).applyAxisAngle(Object3D.DEFAULT_UP, root.rotation.y)
       const away = Math.hypot(at.x - v[0], at.y - v[1], at.z - v[2])

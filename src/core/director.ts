@@ -375,6 +375,16 @@ class Director {
     this.flick = clamp(this.flick + by, -7, 7)
   }
 
+  /** How far each planet has been turned by hand, in radians. */
+  readonly turned: Record<PlanetId, number> = { cinder: 0, rime: 0, fathom: 0, carillon: 0, remnant: 0 }
+  private readonly whirl: Record<PlanetId, number> = { cinder: 0, rime: 0, fathom: 0, carillon: 0, remnant: 0 }
+
+  /** Turns a planet and leaves it spinning at the speed of the hand. */
+  turn(id: PlanetId, by: number) {
+    this.turned[id] += by
+    this.whirl[id] = get().reduced ? 0 : clamp(by * 30, -6, 6)
+  }
+
   toggle(id: PlanetId) {
     if (get().open === id) this.close()
     else {
@@ -414,6 +424,10 @@ class Director {
     this.run += this.runSpeed * dt
     this.flick = damp(this.flick, 0, 1.1, dt)
     this.crank += this.flick * dt
+    for (const id of Object.keys(this.turned) as PlanetId[]) {
+      this.turned[id] += this.whirl[id] * dt
+      this.whirl[id] = damp(this.whirl[id], 0, 1.6, dt)
+    }
     this.crank += (reduced ? this.speed * 0.35 : this.coast) * dt * 1.6 + this.runSpeed * dt * 1.15
 
     if (phase === 'live') {

@@ -28,9 +28,11 @@ interface PartProps {
   expanded?: boolean
   current?: boolean
   drag?: (e: PointerEvent<HTMLButtonElement>) => void
+  /** Like drag, but a finger can still scroll the page from here. */
+  turn?: (e: PointerEvent<HTMLButtonElement>) => void
 }
 
-function Part({ id, children, press, home, reach, echo, round, pressed, expanded, current, drag }: PartProps) {
+function Part({ id, children, press, home, reach, echo, round, pressed, expanded, current, drag, turn }: PartProps) {
   const ref = useCallback((el: HTMLButtonElement | null) => controls.button(id, el), [id])
   return (
     <button
@@ -46,10 +48,10 @@ function Part({ id, children, press, home, reach, echo, round, pressed, expanded
       aria-current={current ? 'step' : undefined}
       onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hot: id })}
       onPointerLeave={() => get().hot === id && set({ hot: null })}
-      onPointerDown={drag}
-      onPointerMove={drag}
-      onPointerUp={drag}
-      onPointerCancel={drag}
+      onPointerDown={drag ?? turn}
+      onPointerMove={drag ?? turn}
+      onPointerUp={drag ?? turn}
+      onPointerCancel={drag ?? turn}
       onFocus={(e) => {
         if (!e.currentTarget.matches(':focus-visible')) return
         set({ focus: id })
@@ -72,12 +74,40 @@ function Section({ id, children }: { id: StopId; children: ReactNode }) {
   )
 }
 
+/** A planet can be turned by dragging across it. The click that ends a drag does not open it. */
+function useSpin(id: PlanetId) {
+  const hand = useRef({ on: false, from: 0, x: 0, moved: false })
+  const move = useCallback(
+    (e: PointerEvent<HTMLButtonElement>) => {
+      const h = hand.current
+      if (e.type === 'pointerdown') {
+        Object.assign(h, { on: true, from: e.clientX, x: e.clientX, moved: false })
+        e.currentTarget.setPointerCapture(e.pointerId)
+      } else if (e.type === 'pointermove' && h.on) {
+        if (Math.abs(e.clientX - h.from) > 5) h.moved = true
+        if (h.moved) director.turn(id, ((e.clientX - h.x) / window.innerWidth) * 6)
+        h.x = e.clientX
+      } else h.on = false
+    },
+    [id],
+  )
+  const tap = useCallback(() => {
+    if (hand.current.moved) hand.current.moved = false
+    else {
+      sound.press()
+      director.toggle(id)
+    }
+  }, [id])
+  return { move, tap }
+}
+
 function Planet({ id }: { id: PlanetId }) {
+  const spin = useSpin(id)
   const open = useOrrery((s) => s.open === id)
   const c = PLANETS[id]
   return (
     <Section id={id}>
-      <Part id={`globe:${id}`} echo round press={() => (sound.press(), director.toggle(id))}>
+      <Part id={`globe:${id}`} echo round press={spin.tap} turn={spin.move}>
         {c.name}
       </Part>
       <h2 className="said" id={`${id}-name`}>

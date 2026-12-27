@@ -62,11 +62,16 @@ class Director {
   private target = 0
   /** Where the camera was last frame. The flight and the dips move `s` between frames. */
   private last = LOAD_START
+  /** False while the loading core still holds the camera. */
+  private launched = false
   private flying = true
   private readonly spring = new Spring(LOAD_START, 5.4)
   private track: HTMLElement | null = null
   private trigger: ScrollTrigger | null = null
   private carry: gsap.core.Tween | null = null
+  private trip: gsap.core.Timeline | null = null
+  /** The chapter the camera is on its way to. */
+  bound: StopId | null = null
   private coast = 0
   private readonly lean = { x: 0, y: 0 }
   private rest = 0
@@ -149,6 +154,7 @@ class Director {
   launch(): Promise<void> {
     const begin = get().stop
     const reduced = get().reduced
+    this.launched = true
     return new Promise((done) => {
       const land = () => {
         if (!this.flying) return
@@ -185,7 +191,7 @@ class Director {
       flight = gsap
         .timeline({ onComplete: land })
         .to(this, { ignite: 1, duration: 2.4, ease: 'power2.inOut' }, 0)
-        .fromTo(this, { s: LOAD_END }, { s: 0, duration: 6.6, ease: 'sine.inOut', immediateRender: false }, 0.1)
+        .to(this, { s: 0, duration: 6.6, ease: 'sine.inOut' }, 0)
     })
   }
 
@@ -212,20 +218,28 @@ class Director {
     if (phase !== 'live') return
     const s = stop(id).s
     const far = Math.abs(this.s - s)
-    if (!then && far < 0.05) return
-    if (!then && !reduced && far < 2.4) {
+    if (!then && !this.trip && far < 0.05) return
+    // An open iris means nothing is hidden yet, so a near chapter can simply be travelled to.
+    if (!then && !reduced && far < 2.4 && this.shut === 0) {
+      this.trip?.kill()
+      this.trip = null
       this.carryTo(s, 1.6 + far * 0.7)
+      this.bound = id
       return
     }
+    // Only the latest request counts. The iris carries on from where it is.
+    this.trip?.kill()
+    this.drop()
+    this.bound = id
     const veil = reduced ? 'dip' : 'shut'
-    gsap.killTweensOf(this, 'dip,shut')
     if (!reduced) sound.slide(0.5)
-    gsap
-      .timeline()
+    this.trip = gsap
+      .timeline({ onComplete: () => void (this.trip = null) })
       .to(this, { [veil]: 1, duration: reduced ? 0.18 : 0.55, ease: 'power2.inOut' })
       .add(() => {
         then?.()
         this.cut(id)
+        this.bound = null
       })
       .add(() => void (reduced || sound.slide(0.6)), '+=0.12')
       .to(this, { [veil]: 0, duration: reduced ? 0.3 : 0.75, ease: 'power2.inOut' })
@@ -276,14 +290,14 @@ class Director {
       ease: 'power1.inOut',
       onUpdate: () => window.scrollTo(0, y.v),
       onComplete: () => {
-        this.carry = null
+        this.carry = this.bound = null
       },
     })
   }
 
   private drop() {
     this.carry?.kill()
-    this.carry = null
+    if (this.carry) this.carry = this.bound = null
   }
 
   toggle(id: PlanetId) {
@@ -308,7 +322,7 @@ class Director {
     this.height = height
     this.camera = camera
 
-    if (phase === 'loading') this.s = damp(this.s, mix(LOAD_START, LOAD_END, get().progress), 1.6, dt)
+    if (!this.launched) this.s = damp(this.s, mix(LOAD_START, LOAD_END, get().progress), 1.6, dt)
     else if (!this.flying) {
       if (reduced) this.settle()
       else this.s = this.spring.step(this.target, dt)

@@ -52,7 +52,7 @@ function Part({ id, children, press, home, reach, echo, round, pressed, expanded
       onFocus={(e) => {
         if (!e.currentTarget.matches(':focus-visible')) return
         set({ focus: id })
-        if (home && get().stop !== home) director.travel(home)
+        if (home && (director.bound ?? get().stop) !== home) director.travel(home)
         reach?.()
       }}
       onBlur={() => get().focus === id && set({ focus: null })}
@@ -163,7 +163,7 @@ export function Page() {
         <p className="said">{COPY.stopped}</p>
       </Section>
 
-      <nav aria-label="Chapters" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && get().focus?.startsWith('go:') && set({ atlas: false })}>
+      <nav aria-label="Chapters" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && set({ atlas: false })}>
         <Part id="atlas" round expanded={atlas} press={() => (sound.press(), set({ atlas: !atlas }))}>
           {COPY.atlas}
         </Part>

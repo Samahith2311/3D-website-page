@@ -390,7 +390,9 @@ function assemble(): Chapter {
         vec3 c = roomSeen(ray) * uLight;
         if (uFlat > 0.) {
           vec4 at = uSeen * vec4(vWorld, 1.);
-          c = mix(c, texture2D(tSeen, at.xy / at.w + uneven * 3.).rgb, uFlat);
+          // Old silver bends the picture in slow waves. The fine marks only soften it.
+          vec2 wave = textureLod(tGrime, vP.xy * .017, 3.).ra - .5;
+          c = mix(c, texture2D(tSeen, at.xy / at.w + wave * .012 + uneven * .4).rgb, uFlat);
         }
         // Silver that has tarnished from the rim inward.
         float old = smoothstep(4.5, 9.2, d + (g.b - .5) * 5.);
@@ -435,7 +437,7 @@ function assemble(): Chapter {
       }
       const near = smooth(2.2, 3.4, director.s) * (1 - smooth(6.2, 7, director.s))
       const light = director.ignite * mood.lamp
-      for (const p of panes) (p.material as ShaderMaterial).uniforms.uLight.value = light * (0.3 + 0.5 * near)
+      for (const p of panes) (p.material as ShaderMaterial).uniforms.uLight.value = light * (0.26 + 0.24 * near)
       shine.uniforms.uLight.value = light
       shine.uniforms.uFlat.value = smooth(5.72, 6.02, director.s) * (1 - smooth(7.2, 7.35, director.s))
     },

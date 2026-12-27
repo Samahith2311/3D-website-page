@@ -58,7 +58,7 @@ interface Visit {
 
 /** How each planet is approached. Rime is seen against the lamp, because ice glass wants light behind it. */
 const VISITS: Record<PlanetId, Visit> = {
-  cinder: { s: 7.7, distance: 13, arrive: [32, 12], leave: [54, 8], fov: 38, rise: 0.7 },
+  cinder: { s: 7.7, distance: 13, arrive: [32, 12], leave: [54, 8], fov: 38, rise: 1 },
   rime: { s: 9.3, distance: 13.4, arrive: [34, 9], leave: [58, 13], fov: 38 },
   fathom: { s: 10.9, distance: 16.6, arrive: [-18, 15], leave: [-42, 9], fov: 38 },
   carillon: { s: 12.5, distance: 21, arrive: [-14, 17], leave: [-40, 11], fov: 37 },

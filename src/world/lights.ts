@@ -100,5 +100,6 @@ export function updateLights(dt: number, camera: PerspectiveCamera) {
 
   offset.set(1.6, 2.2, 0.6).applyQuaternion(camera.quaternion).add(camera.position)
   loupe.position.set(damp(loupe.position.x, offset.x, 14, dt), damp(loupe.position.y, offset.y, 14, dt), damp(loupe.position.z, offset.z, 14, dt))
-  loupe.intensity = 9 * mood.loupe
+  // The visitor holds the light closer to look inside an open planet.
+  loupe.intensity = 9 * (mood.loupe + 1.3 * smooth(0, 1, director.open.t))
 }

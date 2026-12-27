@@ -87,8 +87,8 @@ Production build, full quality, 1920 x 1080, Chrome on Windows 11 with an RTX 40
 **Known weak spots**
 
 - The loading core stands still twice, for about 250 and 125 ms, while large parts are handed to the graphics card.
-- Unlocking the core and flying out of it takes about eight seconds. Scrolling makes the flight faster, but only a link to a chapter or "reduce motion" skips it.
-- The compressed code is 640 kB, more than the 500 kB in the plan. The first and last view also draw more than planned, about 480 and 510 calls and more than two million triangles. The graphics card above does not mind. Weaker ones may drop to a lower quality there.
+- Unlocking the core and flying out of it takes about eight seconds. Scrolling makes the flight faster, and Escape or a double click or tap skips it, but nothing on screen says so. Double tap has not been tried on a real phone.
+- The compressed code is 620 kB, more than the 500 kB in the plan. The first and last view also draw more than planned, about 480 and 510 calls and more than two million triangles. The graphics card above does not mind. Weaker ones may drop to a lower quality there.
 - On the lowest quality there are no light beams, so the Gear Cathedral loses much of its mood.
 - Between Carillon and Remnant the picture is dark for a moment while the light moves on.
 - In the last chapter on a small phone, some words stand in front of the machine: one button when the phone is held sideways, the name of the chapter when it is held upright. They stay readable.

@@ -224,7 +224,7 @@ All instruments hang in front of the lens in the same scene. They are drawn afte
 | Focus | Ivory wire around the focused part | Driven by the real buttons |
 | Labels | Enamel letters on brass rods | Left and right of an open planet, or below it on a tall page |
 
-Input: wheel, trackpad, touch and scroll keys move the crank. Tab reaches every control in reading order, and focus on a planet or on the lever brings the camera there. Escape closes a planet. The address bar keeps the chapter (`#heart`), so links work.
+Input: wheel, trackpad, touch and scroll keys move the crank. Tab reaches every control in reading order, and focus on a planet or on the lever brings the camera there. Escape closes a planet, and during the flight out of the loading core Escape or a double click skips it. The address bar keeps the chapter (`#heart`), so links work.
 
 Page shapes: below a width to height ratio of 1.2 words stand under the picture, above it beside the picture. Labels change at 0.92, because they need less room. On a small phone held sideways words keep their size and so take more of the page, and the lens opens by up to a third to leave them room.
 
@@ -261,7 +261,7 @@ Target: 60 FPS at 1920 x 1080 on an RTX 4060 Laptop GPU. Measured on that card w
 | Triangles in one frame, all passes together | 1.6 million | 0.7 to 1.7 million, 2.2 and 2.4 million in the first and last view. **Over budget there** |
 | Shader programs | 40 | 56. **Over budget**, but all are compiled while loading and none during the journey |
 | Shadow maps | One spot light, 2048 px | As planned |
-| JavaScript, compressed | 500 kB | 640 kB. **Over budget**: three.js, React, the postprocessing and occlusion libraries take most of it |
+| JavaScript, compressed | 500 kB | 620 kB. **Over budget**: three.js, React, the postprocessing and occlusion libraries take most of it |
 | Letterform files, compressed | 60 kB | 40 kB |
 | First picture, all ready, visitor in control | none set | 1.0 s, 2.3 s, 10.4 s. The last includes the flight out of the core |
 

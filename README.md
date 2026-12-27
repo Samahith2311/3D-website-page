@@ -71,7 +71,7 @@ Production build, full quality, 1920 x 1080, Chrome on Windows 11 with an RTX 40
 | Slowest single frame | Between 8 and 16 ms, depending on the run |
 | Frame rate with the limit switched off | 190 to 270 at the chapter stops |
 | First picture | 1.0 s |
-| Everything ready | 2.2 s |
+| Everything ready | 2.3 s |
 | Visitor in control, after the flight out of the core | 10.4 s |
 | Download, compressed | 0.7 MB |
 
@@ -87,13 +87,13 @@ Production build, full quality, 1920 x 1080, Chrome on Windows 11 with an RTX 40
 **Known weak spots**
 
 - The loading core stands still twice, for about 250 and 125 ms, while large parts are handed to the graphics card.
-- Unlocking the core and flying out of it takes about eight seconds. Scrolling makes the flight faster, but only a link to a chapter skips it.
+- Unlocking the core and flying out of it takes about eight seconds. Scrolling makes the flight faster, but only a link to a chapter or "reduce motion" skips it.
 - The compressed code is 640 kB, more than the 500 kB in the plan. The first and last view also draw more than planned, about 480 and 510 calls and more than two million triangles. The graphics card above does not mind. Weaker ones may drop to a lower quality there.
 - On the lowest quality there are no light beams, so the Gear Cathedral loses much of its mood.
 - Between Carillon and Remnant the picture is dark for a moment while the light moves on.
 - In the last chapter on a small phone, some words stand in front of the machine: one button when the phone is held sideways, the name of the chapter when it is held upright. They stay readable.
 - Rime's ice bends a flat picture of the movement inside, and does not trace light through the glass. From a steep angle that can be seen.
-- Leaving Remnant is the fastest turn of the journey. People who get motion sick should switch on "reduce motion". The page has no switch of its own for it.
+- The camera turns fastest after the mirror and when it leaves Remnant, up to 108 degrees in one screen of scrolling. People who get motion sick should switch on "reduce motion". The page has no switch of its own for it.
 
 **Before you publish it**
 

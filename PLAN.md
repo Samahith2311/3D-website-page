@@ -263,7 +263,7 @@ Target: 60 FPS at 1920 x 1080 on an RTX 4060 Laptop GPU. Measured on that card w
 | Shadow maps | One spot light, 2048 px | As planned |
 | JavaScript, compressed | 500 kB | 640 kB. **Over budget**: three.js, React, the postprocessing and occlusion libraries take most of it |
 | Letterform files, compressed | 60 kB | 40 kB |
-| First picture, all ready, visitor in control | none set | 1.0 s, 2.2 s, 10.4 s. The last includes the flight out of the core |
+| First picture, all ready, visitor in control | none set | 1.0 s, 2.3 s, 10.4 s. The last includes the flight out of the core |
 
 | Tier | Pixel ratio cap | Antialiasing | Occlusion | Depth of field | Beam steps | Dust and stars |
 |---|---|---|---|---|---|---|

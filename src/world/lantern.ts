@@ -9,6 +9,7 @@ import { slab } from '../forge/outline'
 import { Mold, sweep, turn, weld, type Pt } from '../forge/solid'
 import type { Chapter, Plan } from './chapter'
 import { fit, fitMany, upright } from './fit'
+import { hush } from './lights'
 import { GLOBE_R, HEART_TURN } from './layout'
 
 /**
@@ -237,7 +238,7 @@ function assemble(): Chapter {
       pose(smooth(15.5, 16.2, s), bloom * Math.max(away, 0.12))
       horn.uniforms.uInside.value = smooth(16.45, 16.85, s) * (1 - smooth(HEART_S + 0.35, HEART_S + 0.7, s))
       const far = 1 - 0.45 * smooth(14.9, 16, s) * (1 - away)
-      horn.uniforms.uGlow.value = ignite * far * (1 + 0.5 * runSpeed)
+      horn.uniforms.uGlow.value = ignite * far * (1 + 0.5 * runSpeed) * hush
     },
   }
 }

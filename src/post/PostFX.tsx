@@ -7,7 +7,7 @@ import { mood } from '../core/moods'
 import { director } from '../core/director'
 import { POSE } from '../core/stations'
 import { useOrrery, type Tier } from '../core/store'
-import { filterKey, lights } from '../world/lights'
+import { filterKey, hush, lights } from '../world/lights'
 import { FinishEffect, HazeEffect, HudPass } from './effects'
 
 interface TierSpec {
@@ -106,7 +106,7 @@ export function PostFX() {
     u(haze, 'uReach').value = key.position.distanceTo(key.target.position)
     u(haze, 'uGlass').value = key.map
     u(haze, 'uShaft').value = key.shadow.map ? mood.shaft : 0
-    u(haze, 'uHaze').value = mood.haze * mood.lamp * director.ignite * 0.42
+    u(haze, 'uHaze').value = mood.haze * mood.lamp * director.ignite * hush * 0.42
     u(haze, 'uTime').value = time % 64
 
     const v = director.pose

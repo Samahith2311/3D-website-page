@@ -52,11 +52,13 @@ interface Visit {
   arrive: P2
   leave: P2
   fov: number
+  /** Raises the view, for planets that carry something tall. */
+  rise?: number
 }
 
 /** How each planet is approached. Rime is seen against the lamp, because ice glass wants light behind it. */
 const VISITS: Record<PlanetId, Visit> = {
-  cinder: { s: 7.7, distance: 12.4, arrive: [32, 12], leave: [54, 8], fov: 38 },
+  cinder: { s: 7.7, distance: 13, arrive: [32, 12], leave: [54, 8], fov: 38, rise: 0.7 },
   rime: { s: 9.3, distance: 13.4, arrive: [34, 9], leave: [58, 13], fov: 38 },
   fathom: { s: 10.9, distance: 16.6, arrive: [-18, 15], leave: [-42, 9], fov: 38 },
   carillon: { s: 12.5, distance: 21, arrive: [-14, 17], leave: [-40, 11], fov: 37 },
@@ -64,10 +66,13 @@ const VISITS: Record<PlanetId, Visit> = {
 }
 const STAY = 0.5
 
+/** Middle of the visitor's stay at a planet, in degrees of swing. A planet turns its best side this way. */
+export const facing = (id: PlanetId) => (VISITS[id].arrive[0] + VISITS[id].leave[0]) / 2
+
 function visit(id: PlanetId): TrackKey[] {
   const v = VISITS[id]
   const pl = place(id)
-  const c = centre(pl)
+  const c = centre(pl).add(v3(0, v.rise ?? 0, 0))
   const common = { l: c, fov: v.fov, wide: [0.32, 0.02] as P2, tall: [0, 0.3] as P2, sharp: pl.radius * 2.4, blur: 2.6 }
   return [
     key(v.s, { ...common, p: beside(pl, v.distance, ...v.arrive), flow: 0.7 }),

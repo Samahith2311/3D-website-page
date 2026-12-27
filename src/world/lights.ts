@@ -1,5 +1,5 @@
 import { Color, DirectionalLight, PointLight, SpotLight, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
-import { damp } from '../core/path'
+import { damp, smooth } from '../core/path'
 import { director } from '../core/director'
 import { mood } from '../core/moods'
 import { HEX } from '../finish/palette'
@@ -70,13 +70,17 @@ export function filterKey(gl: WebGLRenderer, scene: Scene, active: boolean) {
 }
 
 const offset = new Vector3()
+/** How much of the lamp is left while a planet is open. */
+export let hush = 1
 
 export function updateLights(dt: number, camera: PerspectiveCamera) {
   const { lamp, key, rim, loupe } = lights
   // An oil lamp breathes a little. Two slow waves, never a flicker.
   const t = performance.now() / 1000
   const breath = 1 + 0.018 * Math.sin(t * 1.7) + 0.012 * Math.sin(t * 2.9 + 1)
-  lamp.intensity = 105 * mood.lamp * director.ignite * breath
+  // An open planet has the room to itself.
+  hush = 1 - 0.72 * smooth(0, 1, director.open.t)
+  lamp.intensity = 105 * mood.lamp * director.ignite * breath * hush
 
   key.intensity = mood.key
   key.color.setRGB(mood.r, mood.g, mood.b)

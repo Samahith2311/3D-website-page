@@ -1,4 +1,4 @@
-import { Color, DoubleSide, Group, ShaderMaterial, Vector3, type BufferGeometry, type Mesh, type WebGLRenderer } from 'three'
+import { Color, DoubleSide, Group, ShaderMaterial, Vector3, type BufferGeometry, type Mesh } from 'three'
 import { smooth } from '../core/path'
 import { director } from '../core/director'
 import { mood } from '../core/moods'
@@ -14,7 +14,7 @@ import { plate, put, sweep, turn, weld, type Pose, type Pt } from '../forge/soli
 import type { Chapter, Plan } from './chapter'
 import { around, fit, fitMany, upright } from './fit'
 import { BASE, MIRROR, ROSE } from './layout'
-import { Reflection } from './reflection'
+import { mirrors, Reflection } from './reflection'
 
 /**
  * The Gear Cathedral, inside the base.
@@ -399,12 +399,12 @@ function assemble(): Chapter {
       }
     `,
   })
-  const dish = fit(mirror, parts.dish, shine, quiet)
+  fit(mirror, parts.dish, shine, quiet)
   fit(mirror, parts.dishBack, stock.lathe(), { cast: false })
   const yoke = fit(root, parts.yoke, stock.bar(), { p: [MIRROR.x, MIRROR.y, 0], r: [0, Math.PI / 2, 0], cast: false })
-  dish.onBeforeRender = (gl, scene, camera) => {
-    if (shine.uniforms.uFlat.value > 0) seen.draw(gl as WebGLRenderer, scene, camera, mirror, [mirror, yoke])
-  }
+  mirrors.push((gl, scene, camera) => {
+    if (root.parent && root.visible && shine.uniforms.uFlat.value > 0) seen.draw(gl, scene, camera, mirror, [mirror, yoke])
+  })
   fit(root, parts.arm, stock.bar(), { cast: false })
 
   const step = bearing(D, E)

@@ -1,4 +1,4 @@
-import { Color, MeshPhysicalMaterial, type ColorRepresentation, type IUniform } from 'three'
+import { Color, MeshPhysicalMaterial, type ColorRepresentation, type IUniform, type Material } from 'three'
 import { HEX, ink } from './palette'
 import { sheets } from './textures'
 
@@ -337,6 +337,21 @@ export function enamel(spec: EnamelSpec = {}): MeshPhysicalMaterial {
   }
   m.customProgramCacheKey = () => (louvre ? 'orrery-louvre' : 'orrery-enamel')
   return m
+}
+
+/**
+ * A copy that shares the original's uniforms. three.js builds one program for single parts and another for repeated
+ * ones, and picks again every time one material goes from the first kind to the second. A twin ends that.
+ */
+export function twin<T extends Material>(m: T): T {
+  const data = m.userData
+  m.userData = {}
+  const t = m.clone() as T
+  m.userData = t.userData = data
+  t.onBeforeCompile = m.onBeforeCompile
+  t.customProgramCacheKey = m.customProgramCacheKey
+  if (m instanceof MeshPhysicalMaterial && t instanceof MeshPhysicalMaterial) t.envMapRotation = m.envMapRotation
+  return t
 }
 
 /** Typed access to a material's own uniforms. */

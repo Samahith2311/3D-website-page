@@ -5,6 +5,7 @@ import { buildStudio } from '../hud/studio'
 import { loadFace } from '../type/face'
 import { clearCastings } from '../type/inscription'
 import type { Chapter, Plan } from './chapter'
+import { separate } from './fit'
 
 interface Site {
   gl: WebGLRenderer
@@ -45,6 +46,7 @@ export async function build({ gl, scene }: Site, add: (c: Chapter) => void): Pro
     inSlices(
       all.map((p) => () => {
         const c = p.assemble()
+        separate(c.root)
         c.root.visible = false
         chapters.push(c)
         add(c)

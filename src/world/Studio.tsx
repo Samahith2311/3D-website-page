@@ -5,7 +5,7 @@ import { FogExp2, type PerspectiveCamera } from 'three'
 import { director } from '../core/director'
 import { mood } from '../core/moods'
 import { HUD_LAYER } from '../post/effects'
-import { allLights, updateLights } from './lights'
+import { allLights, GLASS_LAYER, updateLights } from './lights'
 
 /** Moves the camera, then the lights. Runs before every other per-frame callback. */
 export function Studio() {
@@ -14,7 +14,9 @@ export function Studio() {
   useEffect(() => {
     scene.fog = new FogExp2(0x000000, mood.fog)
     for (const l of allLights) {
+      // Seen from every layer: a change in the number of lights makes three.js pick every shader again.
       l.layers.enable(HUD_LAYER)
+      l.layers.enable(GLASS_LAYER)
       scene.add(l)
     }
     return () => {

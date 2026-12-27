@@ -1,4 +1,5 @@
-import { Group, InstancedMesh, Matrix4, Mesh, type BufferGeometry, type Material, type Object3D } from 'three'
+import { Group, InstancedMesh, Matrix4, Mesh, MeshDepthMaterial, MeshPhysicalMaterial, type BufferGeometry, type Material, type Object3D } from 'three'
+import { twin } from '../finish/materials'
 import { matrix, type Pose } from '../forge/solid'
 
 /** Small helpers for putting cast parts in place. */
@@ -33,6 +34,22 @@ export function fitMany(parent: Object3D, g: BufferGeometry, m: Material, poses:
   mesh.computeBoundingSphere()
   parent.add(mesh)
   return mesh
+}
+
+const twins = new Map<Material, Material>()
+const shade = new MeshDepthMaterial()
+
+/** Gives repeated parts materials of their own. See `twin`. */
+export function separate(root: Object3D) {
+  root.traverse((o) => {
+    if (!(o instanceof InstancedMesh) || Array.isArray(o.material)) return
+    const m = o.material as Material
+    if (!(m instanceof MeshPhysicalMaterial)) return
+    let t = twins.get(m)
+    if (!t) twins.set(m, (t = twin(m)))
+    o.material = t
+    o.customDepthMaterial = shade
+  })
 }
 
 /** A group whose local +Z points up, for parts cast around Z that lie flat in the machine. */

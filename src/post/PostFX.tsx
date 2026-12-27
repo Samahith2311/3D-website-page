@@ -8,6 +8,7 @@ import { director } from '../core/director'
 import { POSE } from '../core/stations'
 import { useOrrery, type Tier } from '../core/store'
 import { filterKey, hush, lightInstruments, lights } from '../world/lights'
+import { mirrors } from '../world/reflection'
 import { FinishEffect, HazeEffect, HudPass } from './effects'
 
 interface TierSpec {
@@ -39,7 +40,10 @@ export function PostFX() {
   const fx = useMemo(() => {
     const composer = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: 0 })
     const occlusion = new N8AOPostPass(scene, camera, 1, 1)
+    // By itself it searches the whole scene for transparent parts every frame, then draws them twice more.
+    Object.assign(occlusion, { autoDetectTransparency: false })
     Object.assign(occlusion.configuration, {
+      transparencyAware: false,
       aoSamples: 12,
       denoiseSamples: 6,
       denoiseRadius: 10,
@@ -126,8 +130,13 @@ export function PostFX() {
     gl.info.reset()
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = mood.key > 0.01
+    // Places are worked out once, then every pass of this frame uses them.
+    scene.updateMatrixWorld()
+    scene.matrixWorldAutoUpdate = false
     filterKey(gl, scene, mood.key > 0.01 && director.s > 2 && director.s < 7.4)
+    for (const draw of mirrors) draw(gl, scene, camera)
     composer.render(dt)
+    scene.matrixWorldAutoUpdate = true
   }, 1)
 
   return null

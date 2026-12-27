@@ -1,6 +1,9 @@
 import { HalfFloatType, Matrix4, PerspectiveCamera, Vector2, Vector3, WebGLRenderTarget, type Camera, type Object3D, type Scene, type WebGLRenderer } from 'three'
 import { director } from '../core/director'
 
+/** Mirrors ask here for their picture. They are drawn before the scene and at the same level, so three.js counts lights once. */
+export const mirrors: ((gl: WebGLRenderer, scene: Scene, camera: Camera) => void)[] = []
+
 const at = new Vector3()
 const n = new Vector3()
 const from = new Vector3()
@@ -40,15 +43,12 @@ export class Reflection {
     if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y)
 
     const before = gl.getRenderTarget()
-    const matrices = scene.matrixWorldAutoUpdate
     const was = hide.map((o) => o.visible)
     for (const o of hide) o.visible = false
-    scene.matrixWorldAutoUpdate = false
     gl.setRenderTarget(target)
     gl.clear()
     gl.render(scene, eye)
     gl.setRenderTarget(before)
-    scene.matrixWorldAutoUpdate = matrices
     hide.forEach((o, i) => (o.visible = was[i]))
   }
 }

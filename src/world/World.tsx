@@ -52,8 +52,12 @@ export function World() {
       // The machine is hidden by darkness until the lamp is lit, so it is not drawn before that.
       const lit = director.ignite > 0
       for (const c of chapters.current) {
-        c.root.visible = lit && inside(c.seen, director.s)
-        if (c.root.visible) c.update(step, time)
+        // A chapter that cannot be seen leaves the scene, so nothing in it is moved, sorted or counted.
+        if (lit && inside(c.seen, director.s)) {
+          if (!c.root.parent) scene.add(c.root)
+          c.root.visible = true
+          c.update(step, time)
+        } else if (c.root.parent) scene.remove(c.root)
       }
     }
     controls.update(camera as PerspectiveCamera, size.width, size.height)

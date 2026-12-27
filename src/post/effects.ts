@@ -171,9 +171,7 @@ export class HudPass extends Pass {
   override render(gl: WebGLRenderer, input: WebGLRenderTarget | null) {
     const mask = this.eye.layers.mask
     const fog = this.world.fog
-    const auto = this.world.matrixWorldAutoUpdate
     this.eye.layers.set(HUD_LAYER)
-    this.world.matrixWorldAutoUpdate = false
     this.light(true)
     gl.setRenderTarget(this.renderToScreen ? null : input)
     gl.clearDepth()
@@ -181,6 +179,5 @@ export class HudPass extends Pass {
     this.light(false)
     this.eye.layers.mask = mask
     this.world.fog = fog
-    this.world.matrixWorldAutoUpdate = auto
   }
 }

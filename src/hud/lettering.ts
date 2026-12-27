@@ -84,7 +84,8 @@ export function veil(strength: number) {
       void main() {
         vec2 q = vQ * vQ;
         float d = clamp(1. - q.x, 0., 1.) * clamp(1. - q.y, 0., 1.);
-        gl_FragColor = vec4(0., 0., 0., uShade * d * (2. - d));
+        // Level at the middle and at the rim, so lit air behind it shows no edge.
+        gl_FragColor = vec4(0., 0., 0., uShade * d * d * (3. - 2. * d));
       }
     `,
   })

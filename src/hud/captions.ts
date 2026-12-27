@@ -26,6 +26,8 @@ import { polish } from './studio'
 
 /** Longest line, in em. Seventeen em is about 38 letters. */
 const WRAP = 17
+/** Keeps these lines short, so they stay clear of the machine. */
+const STOPPED = 10.5
 const NAME = { face: 'burin', leading: 1.05 } as const
 const BODY = { face: 'router', wrap: WRAP } as const
 
@@ -173,7 +175,7 @@ class Caption {
     this.home.copy(this.offset).applyQuaternion(still.quaternion).add(still.eye)
     this.root.scale.setScalar(u)
 
-    const pad = z.body * 5
+    const pad = z.body * 6.5
     const across = Math.max(z.body * WRAP, z.name * 5)
     this.shade.mesh.position.set(across / 2 - pad * 0.2, -tallness / 2, -z.body * 1.5)
     this.shade.mesh.scale.set(across / 2 + pad, tallness / 2 + pad, 1)
@@ -288,7 +290,8 @@ const specs = () => {
     {
       at: 0,
       from: -0.42,
-      to: 0.34,
+      // Gone before the great ring and the astrolabe come up behind it.
+      to: 0.14,
       wide: [0.735, 0.58],
       tall: [0.06, 0.66],
       far: 60,
@@ -331,13 +334,13 @@ const specs = () => {
     },
     {
       at: 1.35,
-      from: 0.92,
+      from: 1.1,
       to: 1.86,
       wide: [0.06, 0.4],
       tall: [0.06, 0.72],
       far: 60,
       shade: [0.3, 0.3],
-      build: (root) => [text(root, lettering({ text: COPY.stopped, ...BODY }), 'body', 0)],
+      build: (root) => [text(root, lettering({ text: COPY.stopped, ...BODY, wrap: STOPPED }), 'body', 0)],
     },
     {
       at: 3.75,
@@ -404,7 +407,8 @@ const specs = () => {
 const steps: (() => void)[] = [
   ...[COPY.cathedral.name, COPY.heart.name, COPY.finale.name, ...PLACES.map((p) => PLANETS[p.id].name)].map((t) => () => void cutLetters({ text: t, ...NAME })),
   () => void cutLetters({ text: COPY.arrival, ...BODY, wrap: 13.5 }),
-  ...[COPY.stopped, COPY.cathedral.line, COPY.cathedral.mirror, COPY.heart.line, COPY.finale.line, COPY.hint.mouse, COPY.hint.touch, ...PLACES.map((p) => PLANETS[p.id].line)].map(
+  () => void cutLetters({ text: COPY.stopped, ...BODY, wrap: STOPPED }),
+  ...[COPY.cathedral.line, COPY.cathedral.mirror, COPY.heart.line, COPY.finale.line, COPY.hint.mouse, COPY.hint.touch, ...PLACES.map((p) => PLANETS[p.id].line)].map(
     (t) => () => void cutLetters({ text: t, ...BODY }),
   ),
   () => void cutPlaque([COPY.finale.stop]),

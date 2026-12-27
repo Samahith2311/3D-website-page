@@ -70,7 +70,7 @@ export const COPY = {
   title: 'The Orrery',
   arrival: 'A model of a solar system, built by a watchmaker nobody remembers.',
   hint: { mouse: 'Scroll to turn the crank', touch: 'Swipe up to turn the crank' },
-  stopped: 'It stopped long ago. It turns only while you scroll.',
+  stopped: 'It stopped long ago.\nIt turns only while you scroll.',
   cathedral: {
     name: 'Gear Cathedral',
     line: 'Every arch is two wheels in mesh. The first pair counts 60 teeth against 72.',

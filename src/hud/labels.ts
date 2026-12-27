@@ -12,7 +12,7 @@ import { polish } from './studio'
 
 /**
  * Names for the parts of an open planet, tied to them with brass rods.
- * On a wide page the labels stand left and right of the planet. On a tall page they hang below it in two columns.
+ * They stand left and right of the planet, or hang below it in two columns on a narrow page.
  */
 
 interface Place {
@@ -34,6 +34,8 @@ const PLACES: Record<PlanetId, readonly Place[]> = {
 }
 
 const NOTE_WRAP = 12.5
+/** Space between a name and its note, in heights of the name. */
+const GAP = 0.62
 const nameSpec = (text: string, align: 'left' | 'right') => ({ text, face: 'burin', align }) as const
 const noteSpec = (text: string, align: 'left' | 'right') => ({ text, face: 'router', align, wrap: NOTE_WRAP, leading: 1.36 }) as const
 
@@ -68,8 +70,13 @@ function lay(rod: Mesh, a: Vector3, b: Vector3, thick: number, grow: number) {
   rod.scale.set(thick, long, thick)
 }
 
+interface Lettered {
+  name: Lettering
+  note: Lettering
+}
+
 interface Label {
-  set: Record<'left' | 'right', { name: Lettering; note: Lettering } | null>
+  set: Record<'left' | 'right', Lettered | null>
   bead: Mesh
   rods: [Mesh, Mesh]
   shade: ReturnType<typeof veil>
@@ -109,7 +116,7 @@ export function labels() {
       const bead = new Mesh(ball, ivory)
       group.add(shade.mesh, bead, ...rods)
       return {
-        // Labels are always set to the left on a tall page.
+        // Labels are always set to the left when they hang below.
         set: { left: place.side === 'left' ? make('right') : null, right: make('left') },
         bead,
         rods,
@@ -137,49 +144,53 @@ export function labels() {
           close.update(dt, 0)
           continue
         }
-        const { tall, width, visible } = page
-        const isTall = tall > 0.5
+        const { width, visible } = page
+        const below = page.below > 0
         const u = perPixel()
-        const name = isTall ? clamp(width * 0.05, 18, 26) : clamp(visible * 0.031, 22, 36)
-        const note = isTall ? clamp(width * 0.0385, 15, 18) : clamp(visible * 0.0196, 15, 23)
+        const name = below ? clamp(width * 0.05, 18, 26) : clamp(visible * 0.031, 22, 36)
+        const note = below ? clamp(width * 0.0385, 15, 18) : clamp(visible * 0.0196, 15, 23)
         const reach = Math.min(width * 0.25, visible * 0.46)
         const thick = 0.9 * u
+        const high = (l: Lettered) => l.name.cap * name + name * GAP + l.note.height * note
+        const row = Math.max(...list.map((l) => high(l.set.right!))) + 19
 
         list.forEach((l, i) => {
           const grow = smooth(0.42 + i * 0.05, 0.78 + i * 0.05, t)
           const turn = smooth(0.62 + i * 0.05, 0.96, t)
-          const left = !isTall && l.place.side === 'left'
+          const left = !below && l.place.side === 'left'
           const use = left ? l.set.left! : l.set.right!
           const idle = left ? l.set.right : l.set.left
           if (idle) idle.name.mesh.visible = idle.note.mesh.visible = false
 
-          const gap = name * 0.62
-          const high = use.name.cap * name + gap + use.note.height * note
+          const tallness = high(use)
           const wide = Math.max(use.name.width * name, use.note.width * note)
+          const mate = list.find((o) => o !== l && o.place.side === l.place.side)!
+          const upper = mate.place.y > l.place.y
           // Column and row on the page: `x` is the edge that faces the rod.
           let x: number
           let y: number
           let railX: number
           let railY: number
-          if (isTall) {
-            const row = (list.find((o) => o !== l && o.place.side === l.place.side)?.place.y ?? 1) > l.place.y ? 0 : 1
+          if (below) {
+            const down = upper ? 0 : 1
             x = page.left + width * (l.place.side === 'left' ? 0.075 : 0.54)
-            y = visible - page.bottom - 268 + row * 86
+            y = visible - page.bottom - 96 - (2 - down) * row
             // Rods climb in the gutter, side by side.
-            railX = x - 9 - row * 5
-            railY = visible - page.bottom - 284
+            railX = x - 9 - down * 5
+            railY = visible - page.bottom - 112 - 2 * row
           } else {
             const middle = width / 2
-            x = left ? middle - reach - 26 : middle + reach + 26
-            // On a short page they close up, to stay clear of the horn and the astrolabe.
-            y = Math.min(visible * l.place.y, visible - page.bottom - (left ? 118 : 146) - high)
+            x = left ? Math.max(middle - reach - 26, page.left + 14 + wide) : Math.min(middle + reach + 26, width - page.right - 14 - wide)
+            // On a short page they close up, to stay clear of the horn, the astrolabe and each other.
+            const lowest = (o: Label) => Math.min(visible * o.place.y, visible - page.bottom - (left ? 118 : 146) - high(o.set[left ? 'left' : 'right']!))
+            y = upper ? Math.min(lowest(l), lowest(mate) - tallness - 14) : lowest(l)
             railX = left ? x + 26 : x - 26
             railY = y + (use.name.cap * name) / 2
           }
 
           for (const [w, size, down] of [
             [use.name, name, 0],
-            [use.note, note, use.name.cap * name + gap],
+            [use.note, note, use.name.cap * name + name * GAP],
           ] as const) {
             hang(w.mesh.position, x, y + down)
             w.mesh.scale.setScalar(size * u)
@@ -187,9 +198,9 @@ export function labels() {
             w.mesh.visible = turn > 0.004
           }
 
-          hang(l.shade.mesh.position, x + (left ? -wide / 2 : wide / 2), y + high / 2)
+          hang(l.shade.mesh.position, x + (left ? -wide / 2 : wide / 2), y + tallness / 2)
           l.shade.mesh.position.z -= 0.1
-          l.shade.mesh.scale.set((wide / 2 + 96) * u, (high / 2 + 78) * u, 1)
+          l.shade.mesh.scale.set((wide / 2 + 96) * u, (tallness / 2 + 78) * u, 1)
           l.shade.raise(turn)
 
           project(l.anchor, at)
@@ -200,12 +211,12 @@ export function labels() {
           // The rod leaves the part first, then bends toward its label.
           lay(l.rods[0], from, to, thick, clamp(grow / 0.8))
           from.copy(to)
-          hang(to, isTall ? railX : left ? x + 7 : x - 7, isTall ? y + use.name.cap * name * 0.5 : railY)
+          hang(to, below ? railX : left ? x + 7 : x - 7, below ? y + use.name.cap * name * 0.5 : railY)
           lay(l.rods[1], from, to, thick, clamp((grow - 0.8) / 0.2))
         })
 
-        const em = mix(clamp(visible * 0.0205, 16, 23), 17, tall)
-        hang(close.root.position, width / 2 - (close.width * em) / 2, visible - page.bottom - (isTall ? 48 : 58))
+        const em = mix(clamp(visible * 0.0205, 16, 23), 17, page.below)
+        hang(close.root.position, width / 2 - (close.width * em) / 2, visible - page.bottom - (below ? 48 : 58))
         close.root.scale.setScalar(em * u)
         close.update(dt, smooth(0.55, 0.9, t))
       }

@@ -4,7 +4,7 @@ import { MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { centre, place } from '../world/layout'
 import { scoreMoods } from './moods'
 import { placeAt, scrollFor } from './pace'
-import { clamp, damp, mix, smooth, Spring } from './path'
+import { clamp, damp, mix, Spring } from './path'
 import { END_S, HEART_S, LOAD_END, LOAD_START, path, POSE, RESTS, stay, stop, stopAt } from './stations'
 import { get, set, useOrrery, type PlanetId, type StopId } from './store'
 import { sound } from '../sound/engine'
@@ -14,6 +14,32 @@ ScrollTrigger.config({ ignoreMobileResize: true })
 
 /** Events that mean the visitor wants to move by hand. */
 const HANDS = ['wheel', 'touchstart', 'keydown'] as const
+
+/**
+ * What a page of this shape asks for. A `tall` page carries its words under the picture, a wide one beside it.
+ * `below` is the same choice for the labels of an open planet. They need less room, so they move later.
+ * `lens` widens the view, so that a narrow page still holds the whole subject.
+ */
+export function shape(aspect: number) {
+  const tall = aspect < 1.2 ? 1 : 0
+  return { tall, below: aspect < 0.92 ? 1 : 0, lens: Math.max(Math.pow(1.6 / aspect, 0.55), tall ? 1.5 : 1) }
+}
+
+/** Lens shift of the first view on a wide page. */
+const FIRST = path.at(0, [])[POSE.wide]
+
+/**
+ * Lens shift for this page. Only the first view has its words on the right. They keep their size on a small page
+ * and so take a bigger part of it. The machine then moves left until it ends where they begin.
+ */
+function slide(v: readonly number[], aspect: number, height: number): [number, number] {
+  const { tall, lens } = shape(aspect)
+  const words = 30 + 15.5 * clamp(height * 0.0262, 17, 30)
+  const need = 1 - (2 * (words + (0.41 * height) / lens)) / (height * aspect)
+  const x = v[POSE.wide]
+  const wide = x < 0 ? x * Math.max(1, need / FIRST) : x
+  return [mix(wide, v[POSE.tall], tall), mix(v[POSE.wide + 1], v[POSE.tall + 1], tall)]
+}
 
 /**
  * Turns scroll into one number, `s`, and plays everything from it.
@@ -372,13 +398,12 @@ class Director {
   private aim(dt: number, camera: PerspectiveCamera) {
     const v = this.pose
     const { open, reduced, pointing } = get()
-    const tall = 1 - smooth(0.78, 1.3, this.aspect)
+    const { below, lens } = shape(this.aspect)
 
     this.eye.set(v[0], v[1], v[2])
     this.look.set(v[3], v[4], v[5])
     let fov = v[POSE.fov]
-    let sx = mix(v[POSE.wide], v[POSE.tall], tall)
-    let sy = mix(v[POSE.wide + 1], v[POSE.tall + 1], tall)
+    let [sx, sy] = slide(v, this.aspect, this.height)
 
     // An open planet pulls the camera back and to the middle, so labels fit on both sides.
     const o = this.open
@@ -389,16 +414,14 @@ class Director {
       const pl = place(o.id)
       const c = centre(pl)
       const d = this.eye.distanceTo(c)
-      this.eye.sub(c).multiplyScalar(mix(1, this.spread(o.id, d, tall), k)).add(c)
+      this.eye.sub(c).multiplyScalar(mix(1, this.spread(o.id, d, below), k)).add(c)
       sx = mix(sx, 0, k)
-      sy = mix(sy, mix(0.02, 0.2, tall), k)
+      sy = mix(sy, mix(0.02, 0.2, below), k)
       v[POSE.focus] = this.eye.distanceTo(c)
       v[POSE.sharp] = mix(v[POSE.sharp], pl.radius * 5, k)
     }
 
-    // Narrow screens need a wider lens to hold the same width.
-    const narrow = Math.max(1, 1.6 / this.aspect)
-    fov = MathUtils.RAD2DEG * 2 * Math.atan(Math.tan((fov * MathUtils.DEG2RAD) / 2) * Math.pow(narrow, 0.55))
+    fov = MathUtils.RAD2DEG * 2 * Math.atan(Math.tan((fov * MathUtils.DEG2RAD) / 2) * lens)
     fov = Math.min(fov, 84)
 
     // The visitor leans slightly with the pointer.
@@ -425,17 +448,16 @@ class Director {
     camera.updateMatrixWorld()
   }
 
-  private spread(id: PlanetId, distance: number, tall: number) {
+  private spread(id: PlanetId, distance: number, below: number) {
     const want = { cinder: 15.5, rime: 16.5, fathom: 21, carillon: 23.5, remnant: 21.5 }[id]
-    return (want / distance) * mix(1, 1.12, tall)
+    return (want / distance) * mix(1, 1.12, below)
   }
 
   /** The camera a caption is laid out for: its own station, ignoring lean and open planets. */
   still(s: number, aspect: number) {
     const v = path.at(s, [])
-    const tall = 1 - smooth(0.78, 1.3, aspect)
-    const narrow = Math.max(1, 1.6 / aspect)
-    const half = Math.min(Math.tan(MathUtils.DEG2RAD * 42), Math.tan((v[POSE.fov] * MathUtils.DEG2RAD) / 2) * Math.pow(narrow, 0.55))
+    const { tall, lens } = shape(aspect)
+    const half = Math.min(Math.tan(MathUtils.DEG2RAD * 42), Math.tan((v[POSE.fov] * MathUtils.DEG2RAD) / 2) * lens)
     const eye = new Vector3(v[0], v[1], v[2])
     const cam = new PerspectiveCamera()
     cam.position.copy(eye)
@@ -444,7 +466,7 @@ class Director {
       eye,
       quaternion: cam.quaternion.clone(),
       half,
-      shift: [mix(v[POSE.wide], v[POSE.tall], tall), mix(v[POSE.wide + 1], v[POSE.tall + 1], tall)] as const,
+      shift: slide(v, aspect, this.height),
       focus: v[POSE.focus],
       tall,
     }

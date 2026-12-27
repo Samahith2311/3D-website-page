@@ -1,6 +1,5 @@
 import { Vector3, type Object3D } from 'three'
-import { smooth } from '../core/path'
-import { director } from '../core/director'
+import { director, shape } from '../core/director'
 import { HUD_LAYER } from '../post/effects'
 
 /**
@@ -23,6 +22,8 @@ export const page = {
   bottom: 0,
   /** 0 for a wide page, 1 for a tall one. */
   tall: 0,
+  /** 1 when the labels of an open planet hang below it. */
+  below: 0,
   /** Counts up whenever the page changes size. */
   stamp: 0,
 }
@@ -36,6 +37,7 @@ export function measurePage() {
   if (Math.abs(width - page.width) < 0.5 && height === page.height && visible === seenHeight && page.stamp > 0) return
   seenHeight = visible
   const css = getComputedStyle(document.documentElement)
+  const { tall, below } = shape(director.aspect)
   const inset = (side: string) => parseFloat(css.getPropertyValue(`--inset-${side}`)) || 0
   Object.assign(page, {
     width,
@@ -45,7 +47,8 @@ export function measurePage() {
     right: inset('right'),
     top: inset('top'),
     bottom: inset('bottom'),
-    tall: 1 - smooth(0.78, 1.3, director.aspect),
+    tall,
+    below,
     stamp: page.stamp + 1,
   })
 }

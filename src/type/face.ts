@@ -1,4 +1,5 @@
 import type { Pt } from '../forge/solid'
+import { take, typeUrl } from './ahead'
 
 /** A cut typeface: outlines and metrics written by tools/cut-type.mjs. */
 interface FaceFile {
@@ -43,7 +44,7 @@ export function face(id: FaceId): Face {
 
 /** Downloads and parses a typeface, reporting real bytes received. */
 export async function loadFace(id: FaceId, onBytes?: (fraction: number) => void): Promise<Face> {
-  const res = await fetch(`${import.meta.env.BASE_URL}type/${id}.json`)
+  const res = await take(typeUrl(id))
   if (!res.ok || !res.body) throw new Error(`Typeface ${id}: HTTP ${res.status}`)
   const total = Number(res.headers.get('content-length')) || 0
   const compressed = res.headers.has('content-encoding')

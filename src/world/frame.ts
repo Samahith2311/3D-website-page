@@ -1,6 +1,6 @@
-import { Group, Matrix4, Quaternion, Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three'
+import { BufferAttribute, BufferGeometry, Group, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three'
 import { director } from '../core/director'
-import { clamp } from '../core/path'
+import { clamp, mix, smooth } from '../core/path'
 import { END_S, LOAD_START } from '../core/stations'
 import type { PlanetId } from '../core/store'
 import { enamel, metal, stock } from '../finish/materials'
@@ -59,30 +59,40 @@ function archOutline(): Pt[] {
   return out
 }
 
+/** Radius of the shelf that carries the name. */
+const NAME_R = 52.9
+/** Each letter of the name, cast on its own axle, with its heading on the ring. */
+let letters: { g: BufferGeometry; a: number }[] = []
+
 /** The machine's own name, set around the front of the horizon ring. */
-function name(): BufferGeometry {
+function name(): typeof letters {
   const cap = 7
   const k = cap / face('burin').cap
-  const R = 52.9
   const { geometry: g } = inscribe({ text: 'THE ORRERY', face: 'burin', align: 'center', depth: 0.13, bevel: 0.016, tracking: 0.07, tolerance: 0.0022, back: true })
   const p = g.getAttribute('position')
-  const n = g.getAttribute('normal')
   const pivot = g.getAttribute('aPivot')
-  for (let i = 0; i < p.count; i++) {
-    const px = pivot.getX(i) * k
-    const a = px / R
-    const s = Math.sin(a)
-    const c = Math.cos(a)
-    const x = p.getX(i) * k - px
-    // Baseline on top of the shelf.
-    const y = p.getY(i) * k + cap + 0.71
-    const z = p.getZ(i) * k + R
-    p.setXYZ(i, x * c + z * s, y, z * c - x * s)
-    n.setXYZ(i, n.getX(i) * c + n.getZ(i) * s, n.getY(i), n.getZ(i) * c - n.getX(i) * s)
+  const index = g.getIndex()!.array
+  const out: typeof letters = []
+  // Letters follow each other in the buffers, so each one is a plain slice.
+  for (let v0 = 0, t0 = 0; v0 < p.count; ) {
+    const px = pivot.getX(v0)
+    let v1 = v0
+    while (v1 < p.count && pivot.getX(v1) === px) v1++
+    let t1 = t0
+    while (t1 < index.length && index[t1] < v1) t1++
+    const cut = (from: string, size: number) => new BufferAttribute((g.getAttribute(from).array as Float32Array).slice(v0 * size, v1 * size), size)
+    const one = new BufferGeometry()
+    one.setAttribute('position', cut('position', 3))
+    one.setAttribute('normal', cut('normal', 3))
+    one.setAttribute('aWear', cut('aWear', 2))
+    one.setIndex(new BufferAttribute(new Uint16Array(index.slice(t0, t1).map((i) => i - v0)), 1))
+    // Scaled about the axle, with the baseline on top of the shelf.
+    out.push({ g: put(one, { p: [-px * k, cap + 0.71, 0], s: k }), a: (px * k) / NAME_R })
+    v0 = v1
+    t0 = t1
   }
-  g.deleteAttribute('aPivot')
-  g.computeBoundingSphere()
-  return g
+  g.dispose()
+  return out
 }
 
 /** One arm seen from the side: a tapered beam with lightening slots. Root at x = 0, tip at x = length. */
@@ -172,7 +182,7 @@ const steps: (() => void)[] = [
       }),
     )
   },
-  () => (parts.title = name()),
+  () => (letters = name()),
   () => {
     const box: Pt[] = slab(1.7, 0.42, 0.08, 1) as Pt[]
     const rod = circle(0.11, 8)
@@ -440,11 +450,11 @@ function assemble(): Chapter {
   const lathe = stock.lathe()
   const bar = stock.bar()
   const ringBrass = metal({ patina: 0.62, tarnish: 0.7, roughness: 0.36, scale: 0.06, edge: 0.9 })
-  const plateBrass = metal({ finish: 'perlage', patina: 0.5, tarnish: 0.65, roughness: 0.36, spot: 1.35, grain: 0.1, anisotropy: 0.7, scale: 0.06 })
-  const plateSteel = metal({ color: '#26282a', finish: 'perlage', patina: 0.05, tarnish: 0.3, roughness: 0.42, spot: 1.35, grain: 0.1, anisotropy: 0.7, scale: 0.06, edgeInk: '#8d816a' })
+  const plateBrass = metal({ finish: 'perlage', patina: 0.5, tarnish: 0.65, roughness: 0.4, spot: 0.9, grain: 0.035, anisotropy: 0.24, scale: 0.06 })
+  const plateSteel = metal({ color: '#26282a', finish: 'perlage', patina: 0.05, tarnish: 0.3, roughness: 0.42, spot: 1, grain: 0.06, anisotropy: 0.4, scale: 0.06, edgeInk: '#8d816a' })
   const inkSteel = metal({ color: '#15161a', patina: 0, tarnish: 0, edge: 0, roughness: 0.6 })
   const face = enamel({ rim: 0, crackle: 0.6, mottle: 0.3, scale: 0.12 })
-  const letters = enamel({ rim: 1, glow: 0.1, scale: 0.22, mottle: 0.16, crackle: 0.25 })
+  const lettering = enamel({ rim: 1, glow: 0.1, scale: 0.22, mottle: 0.16, crackle: 0.25 })
   const green = enamel({ color: HEX.verdigris, rim: 0, mottle: 0.5, crackle: 0.5, scale: 0.5 })
 
   // Cage
@@ -467,7 +477,10 @@ function assemble(): Chapter {
     }),
     { cast: false },
   )
-  fit(root, parts.title, letters)
+  const axles = letters.map(({ g, a }) => {
+    const mesh = fit(root, g, lettering, { p: [Math.sin(a) * NAME_R, 0, Math.cos(a) * NAME_R], r: [0, a, 0] })
+    return { mesh, a, x: mesh.position.x, z: mesh.position.z }
+  })
   fit(root, parts.shelf, lathe)
 
   const vertical = new Group()
@@ -598,6 +611,16 @@ function assemble(): Chapter {
       turnOrbits(dt)
       const c = director.crank
       dial.rotation.z = -c * 0.06
+      // The name faces the front. For a visitor who has gone behind it, the letters stand edge-on instead of reading backwards.
+      const s = director.s
+      axles.forEach(({ mesh, a, x, z }, i) => {
+        const late = i * 0.035
+        const shown = smooth(-1.25 + late, -0.55 + late, s) * (1 - smooth(1.7 + late, 2.3 + late, s)) + smooth(18.55 + late, 19.25 + late, s)
+        const sight = Math.atan2(z - director.pose[2], -(x - director.pose[0]))
+        // A letter looks the same from either edge, so take the nearer quarter turn.
+        const edge = a + Math.PI * (((((sight - a) / Math.PI + 0.5) % 1) + 1) % 1) - Math.PI / 2
+        mesh.rotation.y = mix(edge, a, shown)
+      })
       band.rotation.z = c * 0.05
       // The carriage starts low on the left and reaches the right foot at the end of the path.
       const along = clamp((director.s + 0.4) / (END_S + 0.4))

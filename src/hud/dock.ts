@@ -7,7 +7,7 @@ import { hang, onHud, page, perPixel } from './lens'
 import { cutPlaque, PLAQUE, plaque } from './plaque'
 
 /**
- * Two plaques at the foot of the picture, for the guided tour and for help, and the card that help opens.
+ * Three plaques, for the guided tour, for calm motion and for help, and the card that help opens.
  * The card hangs nearer the lens than any caption, so its shade falls over them.
  */
 
@@ -19,6 +19,8 @@ const LINE = 1.75
 /** The first lines of the card work with a finger. The rest are about keys. */
 const BY_TOUCH = 4
 const GAP = 0.7
+/** Page pixels the horn and the astrolabe take from each bottom corner. */
+const CORNER = 92
 
 export const dockSteps = [() => void cutPlaque(TOUR), () => void cutPlaque(HELP), () => void cutPlaque(CALM), ...COPY.help.lines.map((text) => () => void cutLetters({ text, face: 'router', wrap: Infinity }))]
 
@@ -64,7 +66,9 @@ export function dock() {
       const u = perPixel() * em
       const all = (row.reduce((sum, p) => sum + p.width, 0) + GAP * (row.length - 1)) * em
       let x = left + (width - left - right - all) / 2
-      const y = visible - bottom - (PLAQUE.tall / 2) * em - 14
+      // A narrow page has no room between the horn and the astrolabe, so the row moves to the top.
+      const half = (PLAQUE.tall / 2) * em
+      const y = all > width - left - right - 2 * CORNER ? page.top + half + 12 : visible - bottom - half - 14
       tour.say(touring ? 1 : 0)
       calm.say(reduced ? 1 : 0)
       help.say(asked ? 1 : 0)

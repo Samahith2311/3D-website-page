@@ -35,6 +35,8 @@ export interface Mood {
   fog: number
   haze: number
   shaft: number
+  /** Radius the shafts start with: 0 from a point, 8.8 from the whole face of the mirror. */
+  mouth: number
   gain: number
 }
 
@@ -77,6 +79,7 @@ const base: Mood = {
   fog: 0.0018,
   haze: 1,
   shaft: 0,
+  mouth: 0,
   gain: 1,
 }
 

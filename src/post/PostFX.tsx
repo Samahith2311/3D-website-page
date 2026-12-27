@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react'
 import { HalfFloatType, Vector2, type PerspectiveCamera } from 'three'
 import { mood } from '../core/moods'
 import { director } from '../core/director'
+import { mix } from '../core/path'
 import { POSE } from '../core/stations'
 import { useOrrery, type Tier } from '../core/store'
 import { filterKey, hush, lightInstruments, lights } from '../world/lights'
@@ -112,7 +113,8 @@ export function PostFX() {
     u(haze, 'uKeyP').value.copy(key.position)
     u(haze, 'uKeyD').value.copy(key.target.position).sub(key.position).normalize()
     u(haze, 'uKeyInk').value.set(key.color.r, key.color.g, key.color.b).multiplyScalar(mood.key)
-    u(haze, 'uCone').value = Math.cos(mood.cone)
+    u(haze, 'uMouth').value = mood.mouth
+    u(haze, 'uSlope').value = mix(Math.tan(mood.cone), 0.1, mood.mouth / 8.8)
     u(haze, 'uReach').value = key.position.distanceTo(key.target.position)
     u(haze, 'uGlass').value = key.map
     u(haze, 'uShaft').value = key.shadow.map ? mood.shaft : 0

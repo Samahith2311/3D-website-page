@@ -28,6 +28,7 @@ import { polish } from './studio'
 const WRAP = 17
 /** Keeps these lines short, so they stay clear of the machine. */
 const STOPPED = 10.5
+const MIRROR = 12
 const NAME = { face: 'burin', leading: 1.05 } as const
 const BODY = { face: 'router', wrap: WRAP } as const
 
@@ -364,7 +365,7 @@ const specs = () => {
       far: 40,
       follow: 0.9,
       shade: [0.3, 0.6],
-      build: (root) => [text(root, lettering({ text: COPY.cathedral.mirror, ...BODY }), 'body', 0)],
+      build: (root) => [text(root, lettering({ text: COPY.cathedral.mirror, ...BODY, wrap: MIRROR }), 'body', 0)],
     },
     ...PLACES.map((p) => planetSpec(p.id)),
     {
@@ -408,7 +409,8 @@ const steps: (() => void)[] = [
   ...[COPY.cathedral.name, COPY.heart.name, COPY.finale.name, ...PLACES.map((p) => PLANETS[p.id].name)].map((t) => () => void cutLetters({ text: t, ...NAME })),
   () => void cutLetters({ text: COPY.arrival, ...BODY, wrap: 13.5 }),
   () => void cutLetters({ text: COPY.stopped, ...BODY, wrap: STOPPED }),
-  ...[COPY.cathedral.line, COPY.cathedral.mirror, COPY.heart.line, COPY.finale.line, COPY.hint.mouse, COPY.hint.touch, ...PLACES.map((p) => PLANETS[p.id].line)].map(
+  () => void cutLetters({ text: COPY.cathedral.mirror, ...BODY, wrap: MIRROR }),
+  ...[COPY.cathedral.line, COPY.heart.line, COPY.finale.line, COPY.hint.mouse, COPY.hint.touch, ...PLACES.map((p) => PLANETS[p.id].line)].map(
     (t) => () => void cutLetters({ text: t, ...BODY }),
   ),
   () => void cutPlaque([COPY.finale.stop]),

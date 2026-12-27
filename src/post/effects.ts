@@ -17,10 +17,10 @@ export class HazeEffect extends Effect {
       'HazeEffect',
       /* glsl */ `
       uniform sampler2DShadow uShadow;
-      uniform sampler2D tGrime;
+      uniform sampler2D tGrime, uGlass;
       uniform mat4 uShadowM, uInvProj, uCamWorld;
       uniform vec3 uLampInk, uKeyP, uKeyD, uKeyInk;
-      uniform float uHaze, uShaft, uCone, uTime;
+      uniform float uHaze, uShaft, uCone, uReach, uTime;
 
       float glow(vec3 ro, vec3 rd, float d) {
         float b = dot(rd, ro);
@@ -42,19 +42,28 @@ export class HazeEffect extends Effect {
           float far = min(d, 84.);
           float dt = far / float(HAZE_STEPS);
           float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uTime);
-          float sum = 0.;
+          vec3 sum = vec3(0.);
           for (int i = 0; i < HAZE_STEPS; i++) {
             vec3 p = ro + rd * dt * (float(i) + jitter);
             vec3 l = p - uKeyP;
             float ld = length(l);
-            float c = dot(l / ld, uKeyD);
+            l /= ld;
+            float c = dot(l, uKeyD);
             vec4 sc = uShadowM * vec4(p, 1.);
             sc.xyz /= sc.w;
             float lit = textureLod(uShadow, vec3(sc.xy, sc.z - .0004), 0.);
+            vec3 tint = textureLod(uGlass, sc.xy, 0.).rgb;
             float mote = textureLod(tGrime, p.zy * .021 + vec2(uTime * .013, 0.), 2.).a;
-            sum += lit * smoothstep(uCone, mix(uCone, 1., .45), c) * (.35 + mote * 1.1);
+            // Dust throws light mostly forward, so a beam is brightest when it comes toward the eye.
+            float ahead = 1.49 + 1.2 * dot(l, rd);
+            float phase = .3 + .72 / (ahead * sqrt(ahead));
+            float spread = min(uReach / ld, 1.6);
+            sum += tint * (lit * smoothstep(uCone, mix(uCone, 1., .45), c) * (.35 + mote * 1.1) * phase * spread * spread);
           }
-          air += uKeyInk * sum * dt * uShaft * .0105;
+          vec3 beam = uKeyInk * sum * (dt * uShaft * .0105);
+          // Thick light saturates instead of growing without end, so shapes stay readable inside it.
+          float most = max(max(beam.r, max(beam.g, beam.b)), 1e-4);
+          air += beam * (1. - exp(-most / .8)) * .8 / most;
         }
         #endif
         outputColor = vec4(inputColor.rgb + air, inputColor.a);
@@ -66,6 +75,7 @@ export class HazeEffect extends Effect {
         uniforms: new Map<string, Uniform>([
           ['uShadow', new Uniform<Texture | null>(null)],
           ['tGrime', sheets.grime as Uniform],
+          ['uGlass', new Uniform<Texture | null>(null)],
           ['uShadowM', new Uniform(new Matrix4())],
           ['uInvProj', new Uniform(new Matrix4())],
           ['uCamWorld', new Uniform(new Matrix4())],
@@ -76,6 +86,7 @@ export class HazeEffect extends Effect {
           ['uHaze', new Uniform(0)],
           ['uShaft', new Uniform(0)],
           ['uCone', new Uniform(0.9)],
+          ['uReach', new Uniform(60)],
           ['uTime', new Uniform(0)],
         ]),
       },

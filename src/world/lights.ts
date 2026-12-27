@@ -1,4 +1,4 @@
-import { DirectionalLight, PointLight, SpotLight, Vector3, type PerspectiveCamera } from 'three'
+import { Color, DirectionalLight, PointLight, SpotLight, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import { damp } from '../core/path'
 import { director } from '../core/director'
 import { mood } from '../core/moods'
@@ -25,6 +25,50 @@ export const allLights = [lights.lamp, lights.key, lights.key.target, lights.rim
   key.shadow.bias = -0.0002
 }
 
+/** Coloured glass lives on this layer as well. It is drawn from the key light to tint the beam that passes it. */
+export const GLASS_LAYER = 2
+/** 1 while the glass is drawn as a filter for the key light, 0 while it is drawn for the eye. */
+export const filtering = { value: 0 }
+
+const glass = new WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: false })
+lights.key.map = glass.texture
+
+const clear = new Color()
+const white = new Color(1, 1, 1)
+let tinted: boolean | null = null
+
+/** Draws what the key light sees through the coloured glass. Everything else stays white. */
+export function filterKey(gl: WebGLRenderer, scene: Scene, active: boolean) {
+  if (!active && tinted === false) return
+  const { key } = lights
+  const cam = key.shadow.camera
+  const alpha = gl.getClearAlpha()
+  const target = gl.getRenderTarget()
+  const shadows = gl.shadowMap.needsUpdate
+  gl.getClearColor(clear)
+  gl.setRenderTarget(glass)
+  gl.setClearColor(white, 1)
+  gl.clear()
+  if (active) {
+    key.updateMatrixWorld()
+    key.target.updateMatrixWorld()
+    key.shadow.updateMatrices(key)
+    cam.layers.set(GLASS_LAYER)
+    filtering.value = 1
+    gl.shadowMap.needsUpdate = false
+    const auto = gl.autoClear
+    gl.autoClear = false
+    gl.render(scene, cam)
+    gl.autoClear = auto
+    gl.shadowMap.needsUpdate = shadows
+    filtering.value = 0
+    cam.layers.set(0)
+  }
+  gl.setRenderTarget(target)
+  gl.setClearColor(clear, alpha)
+  tinted = active
+}
+
 const offset = new Vector3()
 
 export function updateLights(dt: number, camera: PerspectiveCamera) {
@@ -43,6 +87,8 @@ export function updateLights(dt: number, camera: PerspectiveCamera) {
   const cam = key.shadow.camera
   cam.near = Math.max(0.5, d - Math.max(12, d * 0.62))
   cam.far = d + Math.max(12, d * 0.62)
+  // three.js rebuilds this only when the cone angle changes, and the depth range changes too.
+  cam.updateProjectionMatrix()
   key.shadow.normalBias = (2.4 * d * Math.tan(mood.cone)) / key.shadow.mapSize.x
 
   rim.intensity = mood.rim

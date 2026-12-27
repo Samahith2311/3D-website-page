@@ -7,7 +7,7 @@ import { mood } from '../core/moods'
 import { director } from '../core/director'
 import { POSE } from '../core/stations'
 import { useOrrery, type Tier } from '../core/store'
-import { lights } from '../world/lights'
+import { filterKey, lights } from '../world/lights'
 import { FinishEffect, HazeEffect, HudPass } from './effects'
 
 interface TierSpec {
@@ -103,6 +103,8 @@ export function PostFX() {
     u(haze, 'uKeyD').value.copy(key.target.position).sub(key.position).normalize()
     u(haze, 'uKeyInk').value.set(key.color.r, key.color.g, key.color.b).multiplyScalar(mood.key)
     u(haze, 'uCone').value = Math.cos(mood.cone)
+    u(haze, 'uReach').value = key.position.distanceTo(key.target.position)
+    u(haze, 'uGlass').value = key.map
     u(haze, 'uShaft').value = key.shadow.map ? mood.shaft : 0
     u(haze, 'uHaze').value = mood.haze * mood.lamp * director.ignite * 0.42
     u(haze, 'uTime').value = time % 64
@@ -123,6 +125,7 @@ export function PostFX() {
     gl.info.reset()
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = mood.key > 0.01
+    filterKey(gl, scene, mood.key > 0.01 && director.s > 2 && director.s < 7.4)
     composer.render(dt)
   }, 1)
 

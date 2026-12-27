@@ -88,7 +88,7 @@ const STATES: readonly State[] = [
   },
   {
     hold: [-0.7, 1.5],
-    v: { ...base, key: 1.5, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(0.9, 0.35, -1)), env: 0.62, turn: 0.2, loupe: 0, haze: 1.1 },
+    v: { ...base, lamp: 1.25, key: 2.6, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 1, ...from(v3(0.9, 0.35, -1)), env: 0.85, turn: 0.2, loupe: 0, haze: 1.1 },
   },
   {
     hold: [2.15, 2.35],
@@ -138,7 +138,7 @@ const STATES: readonly State[] = [
   },
   {
     hold: [19.1, END_S],
-    v: { ...base, lamp: 2.1, key: 1.5, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 0.7, ...from(v3(0.9, 0.35, -1)), env: 0.62, turn: 6.5, loupe: 0, haze: 2.6 },
+    v: { ...base, lamp: 2.1, key: 2.4, ...at(v3(-105, 100, 130), v3(0, -8, 0), WARM), cone: 0.42, rim: 1, ...from(v3(0.9, 0.35, -1)), env: 0.8, turn: 6.5, loupe: 0, haze: 2.4 },
   },
 ]
 

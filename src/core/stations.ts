@@ -89,7 +89,7 @@ export const path = new Track([
   key(LOAD_START, { p: onLine(12.2).add(v3(-9.6, -2.6, 0)), l: CORE, fov: 36, sharp: 5, blur: 1.6 }),
   key(LOAD_END, { p: onLine(11.6), l: CORE.clone().add(v3(0, -0.25, 0)), fov: 38, sharp: 5, blur: 1.6, flow: 0.3 }),
   key(-1.25, { p: onLine(0), l: onLine(-22), fov: 46, focus: 60, sharp: 60, blur: 1.4 }),
-  key(0, { p: FRONT, l: FRONT_LOOK, fov: 43, wide: [-0.12, -0.03], tall: [0, 0.16], sharp: 130, blur: 0.6, flow: 0.2 }),
+  key(0, { p: FRONT, l: FRONT_LOOK, fov: 45, wide: [-0.12, -0.07], tall: [0, 0.16], sharp: 130, blur: 0.6, flow: 0.2 }),
 
   // Arrival: one sweep over the right shoulder, down to the open side of the base.
   key(1.35, { p: v3(82, 37, 90), l: v3(6, -1, 0), fov: 44, wide: [0.2, 0], tall: [0, 0.14], sharp: 90, blur: 1, flow: 0.75 }),
@@ -103,7 +103,7 @@ export const path = new Track([
   key(5.8, { p: v3(-19.4, -39, 0), l: v3(-44, -34.5, -2), fov: 52, sharp: 24, blur: 1.6 }),
 
   // Out past the mirror and up, in a wide turn that keeps the mirror in sight until the rings appear.
-  key(6.3, { p: v3(-36, -33, 9), l: v3(-56, -29, -13), fov: 50, focus: 26, sharp: 30, blur: 1.2 }),
+  key(6.3, { p: v3(-36, -33, 9), l: v3(-56, -29, -13), fov: 50, wide: [0.24, 0], tall: [0.8, 0.3], focus: 26, sharp: 30, blur: 1.2 }),
   key(6.75, { p: v3(-43, -19, 15), l: v3(-45, -12, -15), fov: 48, focus: 30, sharp: 40, blur: 1.2 }),
   key(7.15, { p: v3(-36, -3.5, 14), l: v3(-20, -2, -14), fov: 43, sharp: 26, blur: 1.6 }),
 
@@ -121,7 +121,7 @@ export const path = new Track([
   // Unlocked by the lever: out through the opened lamp, back to the front, and up.
   key(18.0, { p: heart(0, 9.5, 17), l: v3(0, 3, 0), fov: 54, sharp: 24, blur: 1 }),
   key(19.2, { p: v3(15, 34, 92), l: v3(0, 10, 0), fov: 50, sharp: 700, blur: 0.5 }),
-  key(END_S, { p: v3(0, 42, 186), l: v3(0, 31, 0), fov: 50, tall: [0, 0.06], sharp: 900, blur: 0.3, flow: 0 }),
+  key(END_S, { p: v3(0, 42, 186), l: v3(0, 31, 0), fov: 50, wide: [0.22, 0], tall: [0, 0.06], sharp: 900, blur: 0.3, flow: 0 }),
 ])
 
 export interface Stop {
